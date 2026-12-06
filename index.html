@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>山城·搭子角</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <!-- 背景小图案：白天是太阳和小红花，晚上是月亮、星星和云朵 -->
+  <div class="sky" aria-hidden="true">
+    <div class="sky-day">
+      <div class="sun"></div>
+      <div class="cloud cloud-day-1"></div>
+      <div class="cloud cloud-day-2"></div>
+      <div class="flower flower-1"><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="flower flower-2"><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="flower flower-3"><i></i><i></i><i></i><i></i><i></i></div>
+    </div>
+    <div class="sky-night">
+      <div class="moon"></div>
+      <div class="star star-1"></div>
+      <div class="star star-2"></div>
+      <div class="star star-3"></div>
+      <div class="star star-4"></div>
+      <div class="star star-5"></div>
+      <div class="star star-6"></div>
+      <div class="cloud cloud-night-1"></div>
+      <div class="cloud cloud-night-2"></div>
+    </div>
+  </div>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div>
+        <h1>山城·搭子角</h1>
+        <p class="subtitle">重庆大学生结伴 · 约饭 · 约展 · 约出行</p>
+      </div>
+      <div class="header-actions">
+        <button id="themeToggle" class="theme-toggle" type="button" aria-label="切换白天或夜晚">夜晚</button>
+        <button id="dmBtn" class="mini-btn" type="button">
+          消息<span id="dmDot" class="badge-dot" hidden>0</span>
+        </button>
+        <button id="profileBtn" class="mini-btn me-btn" type="button">
+          <span id="meAvatar" class="avatar avatar-sm">🙂</span>
+          <span id="meName">我的</span>
+        </button>
+        <button id="openFormBtn" class="primary-btn" type="button">发布邀约</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="page">
+    <section class="toolbar" aria-label="搜索和筛选">
+      <label class="search-field">
+        <span class="search-icon" aria-hidden="true">⌕</span>
+        <input id="searchInput" type="search" placeholder="搜地点、想吃的东西、昵称，比如「火锅」「沙坪坝」" autocomplete="off">
+      </label>
+      <div id="typeFilters" class="chips" role="group" aria-label="按类型筛选"></div>
+      <div id="schoolFilters" class="chips chips-school" role="group" aria-label="按学校筛选"></div>
+    </section>
+
+    <div class="section-header list-head">
+      <div>
+        <h2>最新邀约</h2>
+        <p>看看谁和你刚好有空。帖子保存在本机浏览器，更新代码也不会丢。</p>
+      </div>
+      <div class="sort-group" role="group" aria-label="排序方式">
+        <button class="sort-btn active" type="button" data-sort="new">最新发布</button>
+        <button class="sort-btn" type="button" data-sort="soon">即将开始</button>
+      </div>
+    </div>
+    <div id="invitationList" class="card-list" aria-live="polite"></div>
+  </main>
+
+  <div id="modal" class="modal" hidden>
+    <div class="modal-backdrop"></div>
+    <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="formTitle">
+      <div class="modal-header">
+        <h2 id="formTitle">发布邀约</h2>
+        <button id="closeFormBtn" class="icon-btn" type="button" aria-label="关闭">×</button>
+      </div>
+
+      <form id="inviteForm" class="form-grid">
+        <label for="type">类型</label>
+        <select id="type" name="type" required>
+          <option value="" selected disabled>请选择类型</option>
+          <option value="吃饭">吃饭</option>
+          <option value="出行">出行</option>
+          <option value="看展">看展</option>
+        </select>
+
+        <label for="school">学校</label>
+        <select id="school" name="school">
+          <option value="重庆大学">重庆大学</option>
+          <option value="西南大学">西南大学</option>
+          <option value="重庆邮电大学">重庆邮电大学</option>
+          <option value="四川美术学院">四川美术学院</option>
+          <option value="重庆师范大学">重庆师范大学</option>
+          <option value="重庆医科大学">重庆医科大学</option>
+          <option value="重庆交通大学">重庆交通大学</option>
+          <option value="重庆移通学院">重庆移通学院</option>
+          <option value="其他">其他 / 不想说</option>
+        </select>
+
+        <label for="location">地点</label>
+        <input id="location" name="location" type="text" maxlength="40" placeholder="例如：沙坪坝区三峡广场" required>
+
+        <label for="time">时间</label>
+        <input id="time" name="time" type="datetime-local" required>
+
+        <label for="tags">标签</label>
+        <input id="tags" name="tags" type="text" maxlength="60" placeholder="用逗号分隔，例如：AA制,周末,火锅" required>
+
+        <label for="description">一句话描述</label>
+        <textarea id="description" name="description" maxlength="80" placeholder="一句话说清想做什么" required></textarea>
+
+        <label for="nickname">昵称</label>
+        <input id="nickname" name="nickname" type="text" maxlength="16" placeholder="例如：山城小面" required>
+
+        <label for="maxPeople">最多几人</label>
+        <select id="maxPeople" name="maxPeople">
+          <option value="2" selected>2 人（一对一）</option>
+          <option value="3">3 人</option>
+          <option value="4">4 人</option>
+          <option value="6">6 人</option>
+        </select>
+
+        <label for="photoInput">加张图（可选）</label>
+        <div class="photo-picker">
+          <input id="photoInput" type="file" accept="image/*" hidden>
+          <button id="photoPickBtn" class="photo-pick" type="button">
+            <span class="photo-plus">＋</span>
+            <span>饭照 / 展票</span>
+          </button>
+          <div id="photoPreview" class="photo-preview" hidden>
+            <img id="photoPreviewImg" alt="已选择的图片预览">
+            <button id="photoClearBtn" class="photo-clear" type="button" aria-label="删掉这张图">×</button>
+          </div>
+          <p class="photo-hint">会压缩后存在这台设备的浏览器里，一张大概 100KB 左右</p>
+        </div>
+
+        <div class="form-actions">
+          <button id="cancelFormBtn" class="secondary-btn" type="button">取消</button>
+          <button class="primary-btn" type="submit">保存</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="detailModal" class="modal" hidden>
+    <div class="modal-backdrop" data-close-detail></div>
+    <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="detailTitle">
+      <div class="modal-header">
+        <div class="detail-head">
+          <span id="detailBadge" class="type-badge type-food">吃饭</span>
+          <h2 id="detailTitle">邀约详情</h2>
+        </div>
+        <button id="closeDetailBtn" class="icon-btn" type="button" aria-label="关闭">×</button>
+      </div>
+
+      <div class="detail-body">
+        <div id="detailPhoto" class="detail-photo" hidden>
+          <img id="detailPhotoImg" alt="邀约配图">
+        </div>
+        <div id="detailInfo" class="detail-grid"></div>
+        <p id="detailDesc" class="detail-desc"></p>
+        <div id="joinBox" class="join-box"></div>
+
+        <div class="dm-row">
+          <div class="dm-row-text">
+            <b>想单独聊？</b>
+            <small>私信只有你俩看得见</small>
+          </div>
+          <button id="dmToHostBtn" class="primary-btn" type="button">私信发布人</button>
+        </div>
+
+        <div class="comments-block">
+          <h3>公开留言 <span class="muted-note">所有人都看得见</span></h3>
+          <div id="commentList" class="comment-list"></div>
+          <form id="commentForm" class="comment-form">
+            <input id="commentNick" type="text" maxlength="16" placeholder="昵称" required>
+            <input id="commentText" type="text" maxlength="80" placeholder="说点什么…" required>
+            <button class="primary-btn" type="submit">发送</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 私信：列表 ↔ 聊天 两种状态共用一个弹窗 -->
+  <div id="dmModal" class="modal" hidden>
+    <div class="modal-backdrop" data-close-dm></div>
+    <div class="modal-panel dm-panel" role="dialog" aria-modal="true" aria-labelledby="dmTitle">
+      <div class="modal-header">
+        <div class="dm-head">
+          <button id="dmBackBtn" class="icon-btn dm-back" type="button" aria-label="返回消息列表" hidden>‹</button>
+          <h2 id="dmTitle">消息</h2>
+        </div>
+        <button id="closeDmBtn" class="icon-btn" type="button" aria-label="关闭">×</button>
+      </div>
+
+      <div id="msgTabs" class="msg-tabs" role="tablist" aria-label="消息分类">
+        <button class="msg-tab active" type="button" data-tab="notify">
+          通知<span id="notifyCount" class="tab-count" hidden>0</span>
+        </button>
+        <button class="msg-tab" type="button" data-tab="dm">
+          私信<span id="dmCount" class="tab-count" hidden>0</span>
+        </button>
+      </div>
+
+      <div id="notifyList" class="dm-list"></div>
+
+      <div id="dmList" class="dm-list" hidden></div>
+
+      <div id="dmThread" class="dm-thread" hidden>
+        <p class="dm-hint">演示版：消息只保存在这台设备的浏览器里，对方不会真的收到。上线接后端后才能真发。</p>
+        <div id="dmMessages" class="dm-messages"></div>
+        <form id="dmForm" class="dm-form">
+          <input id="dmInput" type="text" maxlength="200" placeholder="说点什么…" autocomplete="off" required>
+          <button class="primary-btn" type="submit">发送</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- 我的资料 -->
+  <div id="profileModal" class="modal" hidden>
+    <div class="modal-backdrop" data-close-profile></div>
+    <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="profileTitle">
+      <div class="modal-header">
+        <h2 id="profileTitle">我的资料</h2>
+        <button id="closeProfileBtn" class="icon-btn" type="button" aria-label="关闭">×</button>
+      </div>
+
+      <form id="profileForm" class="form-grid">
+        <label for="pNick">昵称</label>
+        <input id="pNick" name="pNick" type="text" maxlength="16" placeholder="例如：山城小面" required>
+
+        <label for="pSchool">学校</label>
+        <select id="pSchool" name="pSchool">
+          <option value="">不填 / 不想说</option>
+          <option value="重庆大学">重庆大学</option>
+          <option value="西南大学">西南大学</option>
+          <option value="重庆邮电大学">重庆邮电大学</option>
+          <option value="四川美术学院">四川美术学院</option>
+          <option value="重庆师范大学">重庆师范大学</option>
+          <option value="重庆医科大学">重庆医科大学</option>
+          <option value="重庆交通大学">重庆交通大学</option>
+          <option value="重庆移通学院">重庆移通学院</option>
+          <option value="其他">其他</option>
+        </select>
+
+        <label for="pIntro">一句话介绍</label>
+        <input id="pIntro" name="pIntro" type="text" maxlength="40" placeholder="例如：爱吃辣，周末都在拍照">
+
+        <label>选个头像</label>
+        <div id="avatarPicker" class="avatar-picker" role="group" aria-label="选头像"></div>
+
+        <label for="pContact">联系方式（可选）</label>
+        <input id="pContact" name="pContact" type="text" maxlength="30" placeholder="微信号，只在你愿意的时候发给对方">
+
+        <p class="form-note">资料只存在这台设备的浏览器里，不会上传到任何服务器。别填真名和手机号。</p>
+
+        <div class="form-actions">
+          <button id="cancelProfileBtn" class="secondary-btn" type="button">取消</button>
+          <button class="primary-btn" type="submit">保存</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 手机底部导航：只在窄屏出现 -->
+  <nav class="mobile-nav" aria-label="底部导航">
+    <button type="button" data-nav="list"><span class="nav-icon">🏠</span><span>邀约</span></button>
+    <button type="button" data-nav="post"><span class="nav-icon">＋</span><span>发布</span></button>
+    <button type="button" data-nav="dm"><span class="nav-icon">💬</span><span>消息</span></button>
+    <button type="button" data-nav="me"><span class="nav-icon">🙂</span><span>我的</span></button>
+  </nav>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

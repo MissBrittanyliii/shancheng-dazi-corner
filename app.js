@@ -1,0 +1,1787 @@
+// localStorage 里的“抽屉”名字：同一个浏览器里用它找到我们保存的数据。
+// 注意：这个 key 不要改。改了就读不到以前发的帖子了。
+const STORAGE_KEY = "zhaodazi-chongqing-invitations-v1";
+// 两个额外的备份抽屉。代码更新时主抽屉万一被清掉，还能从备份找回来。
+const BACKUP_KEY = "zhaodazi-chongqing-invitations-backup-v1";
+const SESSION_KEY = "zhaodazi-chongqing-invitations-session-v1";
+// 记住上次用的昵称，下次发布、加入、留言时自动填上。
+const NICKNAME_KEY = "zhaodazi-nickname-v1";
+
+// 假数据的演示配图：用内联 SVG 画，不依赖外部图片，离线也能显示。
+function placeholderImage(type) {
+  const palette = {
+    吃饭: { bg: "#ffe6ef", main: "#ffd166", accent: "#ff6b6b" },
+    出行: { bg: "#d9f0fb", main: "#8ecae6", accent: "#8fd3a8" },
+    看展: { bg: "#efe8ff", main: "#fffdf8", accent: "#8ecae6" }
+  }[type] || { bg: "#ffe6ef", main: "#ffd166", accent: "#ff6b6b" };
+
+  let art = "";
+  if (type === "吃饭") {
+    art = `
+      <path d="M190 150 Q320 268 450 150 Z" fill="#fffdf8" stroke="${palette.accent}" stroke-width="9" stroke-linejoin="round"/>
+      <ellipse cx="320" cy="150" rx="130" ry="30" fill="${palette.main}"/>
+      <path d="M250 145 q22 -24 44 0 t44 0 t44 0" fill="none" stroke="${palette.accent}" stroke-width="11" stroke-linecap="round"/>
+      <path d="M402 58 L500 142 M424 48 L522 132" stroke="#b8722f" stroke-width="11" stroke-linecap="round"/>
+      <path d="M280 108 q-22 -28 0 -56 M340 104 q-20 -26 0 -52" fill="none" stroke="#ffffff" stroke-width="10" stroke-linecap="round" opacity=".85"/>
+    `;
+  } else if (type === "出行") {
+    art = `
+      <circle cx="510" cy="78" r="42" fill="#ffd166"/>
+      <path d="M60 226 L206 96 L336 226 Z" fill="${palette.accent}"/>
+      <path d="M210 226 L372 106 L566 226 Z" fill="#5fa9cc"/>
+      <path d="M226 132 l26 -34 26 34" fill="#fffdf8" opacity=".9"/>
+      <path d="M0 232 Q160 202 320 232 T640 232 V300 H0 Z" fill="#fffdf8"/>
+      <path d="M84 92 h64 a26 26 0 0 1 26 26 h-116 a26 26 0 0 1 26 -26 Z" fill="#fffdf8" opacity=".95"/>
+    `;
+  } else {
+    art = `
+      <g transform="rotate(-6 320 150)">
+        <rect x="126" y="66" width="388" height="176" rx="26" fill="#fffdf8" stroke="${palette.accent}" stroke-width="9"/>
+        <path d="M304 70 V238" stroke="${palette.accent}" stroke-width="6" stroke-dasharray="12 12"/>
+        <text x="166" y="146" font-size="40" font-family="sans-serif" font-weight="bold" fill="#c95570">ART TICKET</text>
+        <text x="166" y="196" font-size="24" font-family="sans-serif" fill="#6d8198">CHONGQING</text>
+        <circle cx="452" cy="154" r="34" fill="#ffd166"/>
+        <path d="M436 154 l11 11 22 -24" fill="none" stroke="#fffdf8" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+      </g>
+    `;
+  }
+
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 300">
+    <rect width="640" height="300" fill="${palette.bg}"/>
+    <circle cx="80" cy="60" r="16" fill="#ffffff" opacity=".55"/>
+    <circle cx="560" cy="248" r="22" fill="#ffffff" opacity=".5"/>
+    ${art}
+  </svg>`;
+  return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
+}
+
+// 内存兜底：万一浏览器/预览面板不让用 localStorage，也能先把新卡片显示出来。
+let memoryInvitations = null;
+
+// 演示用假数据。只有浏览器从未保存过数据时，才会显示它们。
+// 全部是虚构昵称和公开地点，不放真名、真手机号。
+const defaultInvitations = [
+  {
+    id: "demo-1",
+    type: "吃饭",
+    image: placeholderImage("吃饭"),
+    school: "重庆大学",
+    location: "沙坪坝区 · 三峡广场",
+    time: "2026-12-07T18:30",
+    tags: ["AA制", "火锅", "能吃辣"],
+    description: "想找能吃辣的搭子，一起去吃一顿热乎乎的重庆火锅。",
+    nickname: "山城小面",
+    max: 4,
+    joined: ["黄桷坪"],
+    comments: [{ nick: "黄桷坪", text: "我超能吃辣，几点到？" }],
+    createdAt: Date.now() - 40 * 60 * 1000
+  },
+  {
+    id: "demo-2",
+    type: "出行",
+    image: placeholderImage("出行"),
+    school: "四川美术学院",
+    location: "渝中区 · 解放碑",
+    time: "2026-12-08T10:00",
+    tags: ["周末", "拍照", "轻松逛"],
+    description: "周末在解放碑附近逛逛，顺便找个搭子互相拍照。",
+    nickname: "轻轨穿楼",
+    max: 3,
+    joined: ["南山的风", "小面三两"],
+    comments: [],
+    createdAt: Date.now() - 3 * 3600 * 1000
+  },
+  {
+    id: "demo-3",
+    type: "看展",
+    image: placeholderImage("看展"),
+    school: "四川美术学院",
+    location: "九龙坡区 · 四川美术学院美术馆",
+    time: "2026-12-09T15:00",
+    tags: ["看展", "大学生", "慢慢逛"],
+    description: "想找个也喜欢看展的同学，看完还可以一起聊聊作品。",
+    nickname: "黄桷坪",
+    max: 2,
+    joined: [],
+    comments: [],
+    createdAt: Date.now() - 8 * 3600 * 1000
+  },
+  {
+    id: "demo-4",
+    type: "吃饭",
+    image: placeholderImage("吃饭"),
+    school: "重庆移通学院",
+    location: "南岸区 · 弹子石老街",
+    time: "2026-12-10T12:00",
+    tags: ["小面", "不赶时间", "女生优先"],
+    description: "中午想吃碗豌杂面，一个人排队太亏了，找个人一起。",
+    nickname: "冬瓜",
+    max: 2,
+    joined: [],
+    comments: [],
+    createdAt: Date.now() - 26 * 3600 * 1000
+  },
+  {
+    id: "demo-5",
+    type: "出行",
+    image: placeholderImage("出行"),
+    school: "重庆邮电大学",
+    location: "沙坪坝区 · 磁器口",
+    time: "2026-12-12T09:30",
+    tags: ["扫街", "拍照", "走两小时"],
+    description: "去磁器口扫街拍照，路线随缘，走累了就找家店坐着。",
+    nickname: "阿May",
+    max: 3,
+    joined: ["轻轨穿楼"],
+    comments: [],
+    createdAt: Date.now() - 30 * 3600 * 1000
+  },
+  {
+    id: "demo-6",
+    type: "看展",
+    image: placeholderImage("看展"),
+    school: "重庆师范大学",
+    location: "渝中区 · 重庆美术馆",
+    time: "2026-12-13T14:00",
+    tags: ["免费", "油画", "安静"],
+    description: "重庆美术馆有个油画展，想找个同样喜欢画画的一起看。",
+    nickname: "十七",
+    max: 2,
+    joined: [],
+    comments: [],
+    createdAt: Date.now() - 52 * 3600 * 1000
+  }
+];
+
+// 把常用的页面元素集中放在这里，后面直接用名字取，少写很多重复代码。
+const dom = {
+  openButton: document.getElementById("openFormBtn"),
+  closeButton: document.getElementById("closeFormBtn"),
+  cancelButton: document.getElementById("cancelFormBtn"),
+  modal: document.getElementById("modal"),
+  backdrop: document.querySelector("#modal .modal-backdrop"),
+  form: document.getElementById("inviteForm"),
+  list: document.getElementById("invitationList"),
+  typeInput: document.getElementById("type"),
+  toast: document.getElementById("toast"),
+  themeToggle: document.getElementById("themeToggle"),
+
+  // 新增：搜索、筛选、详情
+  searchInput: document.getElementById("searchInput"),
+  typeFilters: document.getElementById("typeFilters"),
+  schoolFilters: document.getElementById("schoolFilters"),
+  sortGroup: document.querySelector(".sort-group"),
+  detailModal: document.getElementById("detailModal"),
+  detailBadge: document.getElementById("detailBadge"),
+  detailTitle: document.getElementById("detailTitle"),
+  detailInfo: document.getElementById("detailInfo"),
+  detailDesc: document.getElementById("detailDesc"),
+  detailPhoto: document.getElementById("detailPhoto"),
+  detailPhotoImg: document.getElementById("detailPhotoImg"),
+  joinBox: document.getElementById("joinBox"),
+  commentList: document.getElementById("commentList"),
+  commentForm: document.getElementById("commentForm"),
+  commentNick: document.getElementById("commentNick"),
+  commentText: document.getElementById("commentText"),
+  closeDetailBtn: document.getElementById("closeDetailBtn"),
+
+  // 私信 + 我的资料 + 手机底部导航
+  dmBtn: document.getElementById("dmBtn"),
+  dmModal: document.getElementById("dmModal"),
+  dmList: document.getElementById("dmList"),
+  dmThread: document.getElementById("dmThread"),
+  dmTitle: document.getElementById("dmTitle"),
+  dmMessages: document.getElementById("dmMessages"),
+  dmForm: document.getElementById("dmForm"),
+  dmInput: document.getElementById("dmInput"),
+  dmBackBtn: document.getElementById("dmBackBtn"),
+  closeDmBtn: document.getElementById("closeDmBtn"),
+  dmToHostBtn: document.getElementById("dmToHostBtn"),
+  notifyList: document.getElementById("notifyList"),
+  msgTabs: document.getElementById("msgTabs"),
+  notifyCount: document.getElementById("notifyCount"),
+  dmCount: document.getElementById("dmCount"),
+  dmDot: document.getElementById("dmDot"),
+  profileBtn: document.getElementById("profileBtn"),
+  profileModal: document.getElementById("profileModal"),
+  profileForm: document.getElementById("profileForm"),
+  pNick: document.getElementById("pNick"),
+  pSchool: document.getElementById("pSchool"),
+  pIntro: document.getElementById("pIntro"),
+  pContact: document.getElementById("pContact"),
+  avatarPicker: document.getElementById("avatarPicker"),
+  closeProfileBtn: document.getElementById("closeProfileBtn"),
+  cancelProfileBtn: document.getElementById("cancelProfileBtn"),
+  meAvatar: document.getElementById("meAvatar"),
+  meName: document.getElementById("meName"),
+  mobileNav: document.querySelector(".mobile-nav"),
+
+  // 邀约配图
+  photoInput: document.getElementById("photoInput"),
+  photoPickBtn: document.getElementById("photoPickBtn"),
+  photoPreview: document.getElementById("photoPreview"),
+  photoPreviewImg: document.getElementById("photoPreviewImg"),
+  photoClearBtn: document.getElementById("photoClearBtn")
+};
+
+// 当前列表状态：类型 + 学校 + 关键词，三者同时生效；排序单独一个开关。
+let activeType = "全部";
+let activeSchool = "全部学校";
+let keyword = "";
+let activeSort = "new";
+// 当前打开的那条邀约的 id。
+let currentId = null;
+// 发布表单里已经选好的那张图（压缩后的 dataURL），没选就是空字符串。
+let pendingPhoto = "";
+
+// 小工具：创建一个元素，并可同时设置样式类和文字。
+function createElement(tagName, className, text) {
+  const element = document.createElement(tagName);
+  if (className) element.className = className;
+  if (text !== undefined) element.textContent = text;
+  return element;
+}
+
+// 把 "2026-12-08T18:30" 变成 "12月8日 18:30"，卡片上更好读。
+function formatTime(value) {
+  if (!value) return "时间待定";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+
+  return new Intl.DateTimeFormat("zh-CN", {
+    month: "long",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false
+  }).format(date);
+}
+
+// 不同类型的徽章用不同颜色。
+function getTypeClass(type) {
+  if (type === "出行") return "type-trip";
+  if (type === "看展") return "type-exhibit";
+  return "type-food";
+}
+
+// 标签可能来自表单字符串，也可能来自数组；统一整理成数组。
+function normalizeTags(tags) {
+  const list = Array.isArray(tags) ? tags : String(tags || "").split(/[,，、\s]+/);
+  return list
+    .map((tag) => String(tag).trim().replace(/^#/, ""))
+    .filter(Boolean);
+}
+
+// 老数据只有最基本字段，这里补齐学校、人数和留言，避免读旧帖子时报错。
+function withDefaults(item) {
+  return {
+    id: item.id || `item-${Math.random().toString(16).slice(2)}`,
+    type: item.type || "吃饭",
+    // 老帖子没有学校字段，就留空，界面上不显示这一枚小标签
+    school: item.school || "",
+    location: item.location || "地点待定",
+    time: item.time || "",
+    tags: normalizeTags(item.tags),
+    description: item.description || "暂无描述",
+    nickname: item.nickname || "匿名搭子",
+    max: Number(item.max) > 0 ? Number(item.max) : 2,
+    // 配图存的是压缩后的 dataURL；老帖子没有就空字符串，界面当没图处理
+    image: typeof item.image === "string" ? item.image : "",
+    joined: Array.isArray(item.joined) ? item.joined.filter(Boolean) : [],
+    comments: Array.isArray(item.comments) ? item.comments.filter(Boolean) : [],
+    // 老帖子没有 created 时间，就从 id 里的时间戳猜一个
+    createdAt: Number(item.createdAt) || timestampFromId(item.id) || 0
+  };
+}
+
+// 我们的帖子 id 形如 user-1733456789000，可以从中取出发布时间。
+function timestampFromId(id) {
+  const match = String(id || "").match(/(\d{13})/);
+  return match ? Number(match[1]) : 0;
+}
+
+// 从三个地方依次找数据：localStorage 主抽屉 → localStorage 备份 → sessionStorage → 内存 → 假数据。
+// 这样即使某一次代码更新碰掉了其中一个抽屉，之前的帖子也不会丢。
+function readInvitations() {
+  const keys = [STORAGE_KEY, BACKUP_KEY];
+
+  for (const key of keys) {
+    try {
+      const raw = localStorage.getItem(key);
+      if (!raw) continue;
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        memoryInvitations = parsed;
+        return parsed.map(withDefaults);
+      }
+    } catch (error) {
+      // 这个抽屉坏了就继续找下一个。
+    }
+  }
+
+  try {
+    const raw = sessionStorage.getItem(SESSION_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        memoryInvitations = parsed;
+        return parsed.map(withDefaults);
+      }
+    }
+  } catch (error) {
+    // sessionStorage 也不能用就继续往下。
+  }
+
+  return (memoryInvitations ? [...memoryInvitations] : [...defaultInvitations]).map(withDefaults);
+}
+
+// 发布时同时写进三个地方。返回 true 表示至少有一个长期存储写成功了。
+function saveInvitations(invitations) {
+  memoryInvitations = invitations;
+  const json = JSON.stringify(invitations);
+  let persisted = false;
+
+  try {
+    localStorage.setItem(STORAGE_KEY, json);
+    persisted = true;
+  } catch (error) {}
+
+  try {
+    localStorage.setItem(BACKUP_KEY, json);
+    persisted = true;
+  } catch (error) {}
+
+  try {
+    sessionStorage.setItem(SESSION_KEY, json);
+    
+  } catch (error) {}
+
+  return persisted;
+}
+
+// 老用户第一次打开时，把主抽屉的内容补一份到备份抽屉。
+function syncStorageBackup() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw && !localStorage.getItem(BACKUP_KEY)) {
+      localStorage.setItem(BACKUP_KEY, raw);
+    }
+  } catch (error) {
+    // 不让用 localStorage 就跳过。
+  }
+}
+
+// 记住 / 读取昵称，省得每次重复输入。
+function getSavedNickname() {
+  try {
+    return localStorage.getItem(NICKNAME_KEY) || "";
+  } catch (error) {
+    return "";
+  }
+}
+
+function saveNickname(nickname) {
+  try {
+    localStorage.setItem(NICKNAME_KEY, nickname);
+  } catch (error) {
+    // 不让写就算了，不影响使用。
+  }
+}
+
+// 在页面底部弹一条短提示，让“发布成功”看得见。
+function showToast(message) {
+  if (!dom.toast) return;
+  dom.toast.textContent = message;
+  dom.toast.classList.add("show");
+
+  clearTimeout(showToast.timer);
+  showToast.timer = setTimeout(() => {
+    dom.toast.classList.remove("show");
+  }, 3200);
+}
+
+/* ---------- 筛选条 ---------- */
+
+const TYPES = ["全部", "吃饭", "出行", "看展"];
+
+function renderFilters() {
+  const all = readInvitations();
+  const counts = { 全部: all.length, 吃饭: 0, 出行: 0, 看展: 0 };
+  all.forEach((item) => {
+    counts[item.type] = (counts[item.type] || 0) + 1;
+  });
+
+  dom.typeFilters.replaceChildren();
+  TYPES.forEach((type) => {
+    const button = createElement("button", "chip", type);
+    button.type = "button";
+    if (type === activeType) button.classList.add("active");
+    button.dataset.type = type;
+    button.append(createElement("span", "count", String(counts[type] || 0)));
+    dom.typeFilters.append(button);
+  });
+}
+
+// 按「类型 + 学校 + 关键词」过滤，三者同时生效；最后按当前排序规则排一遍。
+function visibleInvitations() {
+  const q = keyword.trim().toLowerCase();
+  const list = readInvitations().filter((item) => {
+    if (activeType !== "全部" && item.type !== activeType) return false;
+    if (activeSchool !== "全部学校" && item.school !== activeSchool) return false;
+    if (!q) return true;
+    const haystack = [item.location, item.description, item.nickname, item.type, item.school, item.tags.join(" ")]
+      .join(" ")
+      .toLowerCase();
+    return haystack.includes(q);
+  });
+
+  return sortInvitations(list, activeSort);
+}
+
+// 排序：new = 最新发布（按发布时间倒序）；soon = 即将开始（按活动时间正序，过期的排最后）。
+function sortInvitations(list, mode) {
+  const copy = [...list];
+
+  if (mode === "soon") {
+    const now = Date.now();
+    return copy.sort((a, b) => {
+      const ta = parseEventTime(a.time);
+      const tb = parseEventTime(b.time);
+      // 时间填得看不懂的，一律排到最后
+      if (ta === null && tb === null) return 0;
+      if (ta === null) return 1;
+      if (tb === null) return -1;
+      const pa = ta >= now ? 0 : 1;
+      const pb = tb >= now ? 0 : 1;
+      if (pa !== pb) return pa - pb;      // 还没开始的全排在已经过去的上面
+      return ta - tb;                     // 同组内按时间先后
+    });
+  }
+
+  return copy.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+}
+
+// 把 "2026-12-08T18:30" 解析成时间戳；解析不出来返回 null。
+function parseEventTime(value) {
+  if (!value) return null;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date.getTime();
+}
+
+// 学校筛选条：只列出当前数据里出现过的学校，避免一排 0 条的按钮。
+function renderSchoolFilters() {
+  const counts = new Map();
+  readInvitations().forEach((item) => {
+    if (!item.school) return;
+    counts.set(item.school, (counts.get(item.school) || 0) + 1);
+  });
+
+  const schools = [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([name]) => name);
+
+  dom.schoolFilters.replaceChildren();
+  if (schools.length === 0) {
+    dom.schoolFilters.hidden = true;
+    return;
+  }
+  dom.schoolFilters.hidden = false;
+
+  [
+    { name: "全部学校", count: readInvitations().filter((item) => item.school).length },
+    ...schools.map((name) => ({ name, count: counts.get(name) }))
+  ].forEach(({ name, count }) => {
+    const button = createElement("button", "chip", name);
+    button.type = "button";
+    button.dataset.school = name;
+    if (name === activeSchool) button.classList.add("active");
+    button.append(createElement("span", "count", String(count)));
+    dom.schoolFilters.append(button);
+  });
+}
+
+/* ---------- 卡片列表 ---------- */
+
+/* ---------- 列表的加载 / 失败状态 ---------- */
+
+// 首屏先显示骨架卡片，数据到了再换成真卡片。
+// 现在数据在本机，几乎是瞬间；接上后端以后这段会真的看得见。
+let listState = "loading";
+
+function renderSkeleton() {
+  dom.list.replaceChildren();
+  dom.list.setAttribute("aria-busy", "true");
+  const wrap = createElement("div", "skeleton-list");
+  for (let i = 0; i < 3; i += 1) {
+    const card = createElement("div", "skeleton-card");
+    card.append(
+      createElement("span", "sk-line sk-badge"),
+      createElement("span", "sk-line sk-title"),
+      createElement("span", "sk-line sk-text"),
+      createElement("span", "sk-line sk-text short")
+    );
+    wrap.append(card);
+  }
+  dom.list.append(wrap);
+}
+
+function renderErrorState() {
+  dom.list.replaceChildren();
+  dom.list.setAttribute("aria-busy", "false");
+  const box = createElement("div", "empty-state error-state");
+  box.append(
+    createElement("div", "emoji", "😵"),
+    createElement("p", "", "加载失败，点这里重试。邀约没加载出来，可能是网断了，也可能只是卡了一下。")
+  );
+  const retry = createElement("button", "primary-btn", "点这里重试");
+  retry.type = "button";
+  retry.addEventListener("click", bootList);
+  box.append(retry);
+  dom.list.append(box);
+}
+
+// 数据入口：现在读本机浏览器，换成后端时只需要改这一个函数里的一句话。
+// 用 ?demoError 打开会先失败一次；点「点这里重试」后就恢复正常，方便演示完整流程。
+let demoErrorUsed = false;
+
+function loadInvitations() {
+  return new Promise((resolve, reject) => {
+    const shouldFail = window.location.search.indexOf("demoError") >= 0 && !demoErrorUsed;
+    window.setTimeout(() => {
+      if (shouldFail) {
+        demoErrorUsed = true;
+        reject(new Error("模拟出来的加载失败"));
+        return;
+      }
+      try {
+        resolve(readInvitations());
+      } catch (error) {
+        reject(error);
+      }
+    }, 300);
+  });
+}
+
+function bootList() {
+  listState = "loading";
+  renderSkeleton();
+  loadInvitations()
+    .then(() => {
+      listState = "ready";
+      renderInvitations();
+    })
+    .catch((error) => {
+      console.warn("列表加载失败：", error);
+      listState = "error";
+      renderErrorState();
+    });
+}
+
+function renderInvitations() {
+  listState = "ready";
+  dom.list.setAttribute("aria-busy", "false");
+  const items = visibleInvitations();
+  dom.list.replaceChildren();
+
+  if (items.length === 0) {
+    const empty = createElement("div", "empty-state");
+    empty.append(
+      createElement("div", "emoji", "🍜"),
+      createElement("p", "", keyword || activeType !== "全部" ? "没找到符合条件的邀约，换个词试试。" : "这里还没有邀约，来发第一条吧。")
+    );
+    const button = createElement("button", "primary-btn", "发布邀约");
+    button.type = "button";
+    button.addEventListener("click", openModal);
+    empty.append(button);
+    dom.list.append(empty);
+    return;
+  }
+
+  items.forEach((item) => {
+    const card = createElement("article", "card");
+    card.dataset.id = item.id;
+    card.tabIndex = 0;
+    card.setAttribute("role", "button");
+    card.setAttribute("aria-label", `查看 ${item.location} 的邀约详情`);
+
+    const cardTop = createElement("div", "card-top");
+    const badgeRow = createElement("div", "badge-row");
+    const badge = createElement("span", `type-badge ${getTypeClass(item.type)}`, item.type || "未分类");
+    badgeRow.append(badge);
+    // 有学校才显示这枚小标签，老帖子没有就不显示，不会出现空格子
+    if (item.school) {
+      badgeRow.append(createElement("span", "school-chip", item.school));
+    }
+    const time = createElement("time", "event-time", formatTime(item.time));
+    if (item.time) time.dateTime = item.time;
+    cardTop.append(badgeRow, time);
+
+    const location = createElement("h3", "location", item.location || "地点待定");
+    const description = createElement("p", "description", item.description || "暂无描述");
+
+    const tags = createElement("div", "tags");
+    normalizeTags(item.tags).forEach((tag) => {
+      tags.append(createElement("span", "tag", `#${tag}`));
+    });
+
+    const footer = createElement("div", "card-footer");
+    const nickname = item.nickname || "匿名搭子";
+    footer.append(
+      createElement("span", "avatar", String(nickname).slice(0, 1)),
+      createElement("span", "publisher", `发布人：`),
+      createElement("strong", "", nickname)
+    );
+
+    // 人数进度：已加入 / 最多几人
+    const joinedCount = item.joined.length;
+    const isFull = joinedCount >= item.max;
+    const slots = createElement("span", isFull ? "slots full" : "slots");
+    const bar = createElement("span", "slot-bar");
+    const fill = createElement("i");
+    fill.style.width = `${Math.min(100, Math.round((joinedCount / item.max) * 100))}%`;
+    bar.append(fill);
+    slots.append(document.createTextNode(isFull ? "人已满" : `已加入 ${joinedCount}/${item.max}`), bar);
+    footer.append(slots);
+
+    card.append(cardTop);
+
+    // 有配图的帖子，卡片上方多一条图
+    if (item.image) {
+      const photo = createElement("div", "card-photo");
+      const image = document.createElement("img");
+      image.src = item.image;
+      image.alt = `${item.location || "邀约"}的配图`;
+      image.loading = "lazy";
+      photo.append(image);
+      card.append(photo);
+    }
+
+    card.append(location, description, tags, footer);
+
+    // 点卡片看详情（键盘回车也能打开）
+    card.addEventListener("click", () => openDetail(item.id));
+    card.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        openDetail(item.id);
+      }
+    });
+
+    dom.list.append(card);
+  });
+}
+
+/* ---------- 发布弹窗 ---------- */
+
+function openModal() {
+  dom.form.reset();
+  pendingPhoto = "";
+  paintPhotoPreview();
+  // 自动填上次用过的昵称和学校，省得每次重填
+  const profile = getProfile();
+  if (profile.nick) document.getElementById("nickname").value = profile.nick;
+  if (profile.school) document.getElementById("school").value = profile.school;
+  dom.modal.hidden = false;
+  lockBody();
+  dom.typeInput.focus();
+}
+
+function closeModal() {
+  dom.modal.hidden = true;
+  lockBody();
+  resetNav();
+}
+
+dom.openButton.addEventListener("click", openModal);
+dom.closeButton.addEventListener("click", closeModal);
+dom.cancelButton.addEventListener("click", closeModal);
+dom.backdrop.addEventListener("click", closeModal);
+
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape") return;
+  if (!dom.modal.hidden) closeModal();
+  if (!dom.detailModal.hidden) closeDetail();
+});
+
+dom.form.addEventListener("submit", (event) => {
+  event.preventDefault();
+
+  try {
+    const type = document.getElementById("type").value;
+    const school = document.getElementById("school").value;
+    const location = document.getElementById("location").value.trim();
+    const time = document.getElementById("time").value;
+    const description = document.getElementById("description").value.trim();
+    const nickname = document.getElementById("nickname").value.trim();
+    const tags = normalizeTags(document.getElementById("tags").value);
+    const max = Number(document.getElementById("maxPeople").value) || 2;
+
+    if (!type || !location || !time || !description || !nickname || tags.length === 0) {
+      showToast("请把表单填写完整，标签至少写一个。");
+      dom.form.reportValidity();
+      return;
+    }
+
+    const newInvitation = withDefaults({
+      id: `user-${Date.now()}`,
+      type,
+      school,
+      location,
+      time,
+      tags,
+      description,
+      nickname,
+      max,
+      image: pendingPhoto,
+      joined: [],
+      comments: [],
+      createdAt: Date.now()
+    });
+
+    // 把新邀约放到数组最前面，它就会变成列表第一张卡片。
+    const nextInvitations = [newInvitation, ...readInvitations()];
+    const persisted = saveInvitations(nextInvitations);
+
+    // 图存满了（浏览器一般给 5MB）就把图片去掉再存一次，至少别让帖子丢掉
+    let photoDropped = false;
+    if (!persisted && pendingPhoto) {
+      photoDropped = true;
+      nextInvitations[0] = Object.assign({}, newInvitation, { image: "" });
+      saveInvitations(nextInvitations);
+    }
+
+    pendingPhoto = "";
+    paintPhotoPreview();
+
+    saveNickname(nickname);
+    activeType = "全部";
+    activeSchool = "全部学校";
+    activeSort = "new";
+    keyword = "";
+    dom.searchInput.value = "";
+    syncSortButtons();
+    renderFilters();
+    renderSchoolFilters();
+    renderInvitations();
+    updateBadges();
+    closeModal();
+
+    if (persisted) {
+      showToast("发布成功，邀约已显示在列表最上面。");
+    } else if (photoDropped) {
+      showToast("这台设备的存储快满了，这次先不存图片，邀约本身已经发出去。");
+    } else {
+      showToast("发布成功，但当前环境不支持长期保存，刷新后可能消失。");
+    }
+
+    dom.list.firstElementChild?.scrollIntoView({ behavior: "smooth", block: "center" });
+  } catch (error) {
+    console.error(error);
+    showToast("发布时出错了，请打开浏览器控制台看看。");
+  }
+});
+
+/* ---------- 邀约配图 ---------- */
+
+// 选好的图暂存在这个变量里，点「保存」时才写进邀约
+function paintPhotoPreview() {
+  if (!dom.photoPreview) return;
+  if (pendingPhoto) {
+    dom.photoPreviewImg.src = pendingPhoto;
+    dom.photoPreview.hidden = false;
+    dom.photoPickBtn.hidden = true;
+  } else {
+    dom.photoPreviewImg.removeAttribute("src");
+    dom.photoPreview.hidden = true;
+    dom.photoPickBtn.hidden = false;
+  }
+}
+
+// 把用户选的图缩到最长边 1000px、转成 jpg，一张大约 60 到 120KB，够存在浏览器里
+function compressImage(file) {
+  return new Promise((resolve, reject) => {
+    if (!file || !/^image\//.test(file.type)) {
+      reject(new Error("不是图片文件"));
+      return;
+    }
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("读不出来"));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error("图片坏了"));
+      img.onload = () => {
+        const limit = 1000;
+        const scale = Math.min(1, limit / Math.max(img.width, img.height));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        const context = canvas.getContext("2d");
+        // 先铺白底，png 的透明区域转 jpg 才不会变黑
+        context.fillStyle = "#ffffff";
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        context.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL("image/jpeg", 0.72));
+      };
+      img.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+dom.photoPickBtn.addEventListener("click", () => dom.photoInput.click());
+
+dom.photoInput.addEventListener("change", () => {
+  const file = dom.photoInput.files && dom.photoInput.files[0];
+  if (!file) return;
+  showToast("图片处理中…");
+  compressImage(file)
+    .then((dataUrl) => {
+      pendingPhoto = dataUrl;
+      paintPhotoPreview();
+      showToast("图已经加上了，保存后就能看到。");
+    })
+    .catch(() => {
+      showToast("这张图读不出来，换一张试试（jpg / png 都行）。");
+    });
+  dom.photoInput.value = "";
+});
+
+dom.photoClearBtn.addEventListener("click", () => {
+  pendingPhoto = "";
+  paintPhotoPreview();
+});
+
+/* ---------- 搜索和筛选 ---------- */
+
+dom.searchInput.addEventListener("input", (event) => {
+  keyword = event.target.value;
+  renderInvitations();
+});
+
+dom.typeFilters.addEventListener("click", (event) => {
+  const button = event.target.closest(".chip");
+  if (!button) return;
+  activeType = button.dataset.type;
+  renderFilters();
+  renderInvitations();
+});
+
+dom.schoolFilters.addEventListener("click", (event) => {
+  const button = event.target.closest(".chip");
+  if (!button) return;
+  activeSchool = button.dataset.school;
+  renderSchoolFilters();
+  renderInvitations();
+});
+
+// 排序开关：切换后重排列表，按钮的选中态跟着变
+function syncSortButtons() {
+  dom.sortGroup.querySelectorAll(".sort-btn").forEach((button) => {
+    button.classList.toggle("active", button.dataset.sort === activeSort);
+  });
+}
+
+dom.sortGroup.addEventListener("click", (event) => {
+  const button = event.target.closest(".sort-btn");
+  if (!button) return;
+  activeSort = button.dataset.sort;
+  syncSortButtons();
+  renderInvitations();
+});
+
+/* ---------- 详情弹窗 ---------- */
+
+function openDetail(id) {
+  const item = readInvitations().find((entry) => entry.id === id);
+  if (!item) return;
+
+  currentId = id;
+  dom.detailBadge.className = `type-badge ${getTypeClass(item.type)}`;
+  dom.detailBadge.textContent = item.type;
+  dom.detailTitle.textContent = item.location;
+  dom.detailDesc.textContent = item.description;
+
+  // 有配图就显示大图，没有就整块隐藏，不留空白
+  if (item.image) {
+    dom.detailPhotoImg.src = item.image;
+    dom.detailPhotoImg.alt = `${item.location || "邀约"}的配图`;
+    dom.detailPhoto.hidden = false;
+  } else {
+    dom.detailPhotoImg.removeAttribute("src");
+    dom.detailPhoto.hidden = true;
+  }
+
+  dom.detailInfo.replaceChildren();
+  const cells = [
+    ["时间", formatTime(item.time)],
+    ["发布人", item.nickname],
+    ["人数", `${item.joined.length} / ${item.max} 人`]
+  ];
+  if (item.school) cells.push(["学校", item.school]);
+  cells.push(["标签", item.tags.length ? item.tags.map((tag) => `#${tag}`).join(" ") : "无", true]);
+
+  cells.forEach(([label, value, wide]) => {
+    const cell = createElement("div", wide ? "detail-cell wide" : "detail-cell");
+    cell.append(createElement("b", "", label), createElement("span", "", value));
+    dom.detailInfo.append(cell);
+  });
+
+  renderJoinBox(item);
+  renderComments(item);
+
+  const saved = getSavedNickname();
+  dom.commentNick.value = saved;
+
+  dom.detailModal.hidden = false;
+  lockBody();
+}
+
+function closeDetail() {
+  dom.detailModal.hidden = true;
+  lockBody();
+  resetNav();
+}
+
+dom.closeDetailBtn.addEventListener("click", closeDetail);
+document.querySelector("[data-close-detail]").addEventListener("click", closeDetail);
+
+// 加入 / 退出，三种状态都在这里决定
+function renderJoinBox(item) {
+  dom.joinBox.replaceChildren();
+  const myNick = getSavedNickname();
+  const joined = item.joined;
+  const isIn = myNick && joined.includes(myNick);
+
+  if (isIn) {
+    const text = createElement("div", "join-text");
+    text.append(createElement("b", "", "你已经在里面了"));
+    text.append(createElement("small", "", "到时候主动打个招呼，别迟到。"));
+    const button = createElement("button", "secondary-btn", "退出");
+    button.type = "button";
+    button.addEventListener("click", () => quitInvitation(item.id, myNick));
+    dom.joinBox.append(text, button);
+    return;
+  }
+
+  if (joined.length >= item.max) {
+    const text = createElement("div", "join-text");
+    text.append(createElement("b", "", "人已满"));
+    text.append(createElement("small", "", "再看看别的邀约吧。"));
+    dom.joinBox.append(text, createElement("span", "join-done", `${joined.length} / ${item.max}`));
+    return;
+  }
+
+  const text = createElement("div", "join-text");
+  text.append(createElement("b", "", `还差 ${item.max - joined.length} 人`));
+  text.append(createElement("small", "", "加入后可以在下面留言约具体位置。"));
+
+  if (myNick) {
+    const button = createElement("button", "primary-btn", "我要加入");
+    button.type = "button";
+    button.addEventListener("click", () => joinInvitation(item.id, myNick));
+    dom.joinBox.append(text, button);
+    return;
+  }
+
+  // 还没昵称：就地起一个，不用弹系统对话框
+  const input = createElement("input", "join-nick");
+  input.type = "text";
+  input.maxLength = 16;
+  input.placeholder = "起个昵称";
+  const button = createElement("button", "primary-btn", "加入");
+  button.type = "button";
+  button.addEventListener("click", () => {
+    const nick = input.value.trim();
+    if (!nick) {
+      showToast("先起个昵称吧，别写真名。");
+      input.focus();
+      return;
+    }
+    saveNickname(nick);
+    dom.commentNick.value = nick;
+    joinInvitation(item.id, nick);
+  });
+  dom.joinBox.append(text, input, button);
+}
+
+function updateInvitation(id, updater) {
+  const list = readInvitations();
+  const next = list.map((item) => (item.id === id ? updater(item) : item));
+  saveInvitations(next);
+  renderFilters();
+  renderInvitations();
+  updateBadges();
+  const updated = next.find((item) => item.id === id);
+  if (updated) {
+    renderJoinBox(updated);
+    renderComments(updated);
+  }
+}
+
+function joinInvitation(id, nickname) {
+  updateInvitation(id, (item) => {
+    if (item.joined.includes(nickname) || item.joined.length >= item.max) return item;
+    return { ...item, joined: [...item.joined, nickname] };
+  });
+  showToast("加入成功，记得留言约时间。");
+}
+
+function quitInvitation(id, nickname) {
+  updateInvitation(id, (item) => ({
+    ...item,
+    joined: item.joined.filter((name) => name !== nickname)
+  }));
+  showToast("已退出这条邀约。");
+}
+
+/* ---------- 留言（先代替私信） ---------- */
+
+function renderComments(item) {
+  dom.commentList.replaceChildren();
+  if (!item.comments.length) {
+    dom.commentList.append(createElement("p", "comment-empty", "还没有留言，可以先打个招呼。"));
+    return;
+  }
+  item.comments.forEach((comment) => {
+    const row = createElement("div", "comment-item");
+    row.append(createElement("b", "", comment.nick), document.createTextNode(comment.text));
+    dom.commentList.append(row);
+  });
+}
+
+dom.commentForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  if (!currentId) return;
+
+  const nick = dom.commentNick.value.trim();
+  const text = dom.commentText.value.trim();
+  if (!nick || !text) {
+    showToast("昵称和内容都要填。");
+    return;
+  }
+
+  saveNickname(nick);
+  updateInvitation(currentId, (item) => ({
+    ...item,
+    comments: [...item.comments, { nick, text }]
+  }));
+  dom.commentText.value = "";
+  showToast("留言成功。");
+});
+
+/* ---------- 白天 / 夜晚主题 ---------- */
+
+// 按北京时间（重庆用的也是北京时间）取小时，避免预览环境时区不同导致白天/晚上判断反了。
+// 早上 6 点到 18 点算白天，其余时间算晚上。
+function getThemeByTime() {
+  const parts = new Intl.DateTimeFormat("zh-CN", {
+    timeZone: "Asia/Shanghai",
+    hour: "2-digit",
+    hourCycle: "h23"
+  }).formatToParts(new Date());
+  const hour = Number(parts.find((part) => part.type === "hour")?.value || "0");
+  return hour >= 6 && hour < 18 ? "day" : "night";
+}
+
+function applyTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  // 按钮上写的是“点下去会变成什么”，避免误以为是当前状态。
+  dom.themeToggle.textContent = theme === "day" ? "切到夜晚" : "切到白天";
+  dom.themeToggle.setAttribute(
+    "aria-label",
+    theme === "day" ? "切换到夜晚主题" : "切换到白天主题"
+  );
+}
+
+function initTheme() {
+  // 清掉旧版本保存的主题，避免上次手动切换后一直卡在同一个主题。
+  try {
+    localStorage.removeItem("zhaodazi-theme-v1");
+  } catch (error) {
+    // 预览面板不让用 localStorage 也没关系。
+  }
+
+  // 每次打开都按当前真实时间自动判断，不再记住上次手动切换。
+  applyTheme(getThemeByTime());
+}
+
+dom.themeToggle.addEventListener("click", () => {
+  const current = document.documentElement.dataset.theme;
+  const next = current === "day" ? "night" : "day";
+  applyTheme(next);
+});
+
+// 页面一打开，先同步备份、设置主题，再画筛选条和列表。
+syncStorageBackup();
+initTheme();
+renderFilters();
+renderSchoolFilters();
+// 先画骨架，再等数据（本地是瞬间，接了后端这里就是真的加载）
+bootList();
+
+/* ==========================================================
+   我的资料 + 私信（本地版）
+   ----------------------------------------------------------
+   说明：这是纯前端项目，没有服务器。所以
+   · 资料存在浏览器 localStorage 里
+   · 私信也只能存在本机，对方不会真的收到
+   以后接了后端，把 saveDms / readDms 换成接口请求就行。
+   ========================================================== */
+
+const PROFILE_KEY = "zhaodazi-profile-v1";
+const DM_KEY = "zhaodazi-dms-v1";
+
+// 头像：一个 emoji + 一套配色，随选取变化
+const AVATARS = [
+  { emoji: "🙂", bg: "#ffe3ec", fg: "#c95570" },
+  { emoji: "🍜", bg: "#fff2c9", fg: "#a97a25" },
+  { emoji: "🎨", bg: "#dff1fb", fg: "#4b86ad" },
+  { emoji: "🌙", bg: "#e6e2ff", fg: "#6d63b8" },
+  { emoji: "🐱", bg: "#ffe9d6", fg: "#b8722f" },
+  { emoji: "🍀", bg: "#e0f5e7", fg: "#3f8a5e" },
+  { emoji: "🚋", bg: "#d9f0fb", fg: "#3d6c88" },
+  { emoji: "🎬", bg: "#ffe0ea", fg: "#b8456a" }
+];
+
+let pickedAvatar = 0;
+
+// 弹窗可以同时叠两层（详情 + 私信），所以统一判断「还有没有开着的」，再决定锁不锁页面滚动
+function lockBody() {
+  const anyOpen = [dom.modal, dom.detailModal, dom.dmModal, dom.profileModal].some(
+    (panel) => panel && !panel.hidden
+  );
+  document.body.classList.toggle("modal-open", anyOpen);
+}
+
+/* ---------- 我的资料 ---------- */
+
+function getProfile() {
+  const fallback = { nick: getSavedNickname(), school: "", intro: "", contact: "", avatar: 0 };
+  try {
+    const raw = localStorage.getItem(PROFILE_KEY);
+    if (!raw) return fallback;
+    const saved = JSON.parse(raw) || {};
+    return {
+      nick: saved.nick || fallback.nick,
+      school: saved.school || "",
+      intro: saved.intro || "",
+      contact: saved.contact || "",
+      avatar: Number.isInteger(saved.avatar) && saved.avatar >= 0 && saved.avatar < AVATARS.length
+        ? saved.avatar
+        : 0
+    };
+  } catch (error) {
+    return fallback;
+  }
+}
+
+function saveProfileToDisk(profile) {
+  try {
+    localStorage.setItem(PROFILE_KEY, JSON.stringify(profile));
+  } catch (error) {
+    // 不让写就算了，本次仍然生效
+  }
+  if (profile.nick) saveNickname(profile.nick);
+}
+
+// 把头像 emoji 和配色套到任意元素上
+function paintAvatar(element, index) {
+  const meta = AVATARS[index] || AVATARS[0];
+  element.textContent = meta.emoji;
+  element.style.background = meta.bg;
+  element.style.color = meta.fg;
+  element.style.borderColor = "#ffffff";
+}
+
+function buildAvatarPicker() {
+  dom.avatarPicker.replaceChildren();
+  AVATARS.forEach((meta, index) => {
+    const button = createElement("button", "avatar-opt", meta.emoji);
+    button.type = "button";
+    button.dataset.index = String(index);
+    button.setAttribute("aria-label", `头像 ${index + 1}`);
+    button.style.color = meta.fg;
+    button.addEventListener("click", () => selectAvatar(index));
+    dom.avatarPicker.append(button);
+  });
+}
+
+function selectAvatar(index) {
+  pickedAvatar = index;
+  [...dom.avatarPicker.children].forEach((button, i) => {
+    button.classList.toggle("active", i === index);
+    button.style.background = i === index ? AVATARS[i].bg : "#ffffff";
+  });
+}
+
+// 顶栏「我的」按钮显示当前头像和昵称
+function applyProfileToUI() {
+  const profile = getProfile();
+  paintAvatar(dom.meAvatar, profile.avatar);
+  dom.meName.textContent = profile.nick ? profile.nick : "我的";
+}
+
+function openProfile() {
+  const profile = getProfile();
+  dom.pNick.value = profile.nick || "";
+  dom.pSchool.value = profile.school || "";
+  dom.pIntro.value = profile.intro || "";
+  dom.pContact.value = profile.contact || "";
+  selectAvatar(profile.avatar);
+  dom.profileModal.hidden = false;
+  lockBody();
+  dom.pNick.focus();
+}
+
+function closeProfile() {
+  dom.profileModal.hidden = true;
+  lockBody();
+  resetNav();
+}
+
+buildAvatarPicker();
+
+dom.profileBtn.addEventListener("click", openProfile);
+dom.closeProfileBtn.addEventListener("click", closeProfile);
+dom.cancelProfileBtn.addEventListener("click", closeProfile);
+document.querySelector("[data-close-profile]").addEventListener("click", closeProfile);
+
+dom.profileForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const nick = dom.pNick.value.trim();
+  if (!nick) {
+    showToast("昵称总得有一个吧。");
+    dom.pNick.focus();
+    return;
+  }
+  saveProfileToDisk({
+    nick,
+    school: dom.pSchool.value,
+    intro: dom.pIntro.value.trim(),
+    contact: dom.pContact.value.trim(),
+    avatar: pickedAvatar
+  });
+  applyProfileToUI();
+  // 如果详情页正开着，按新昵称重算一次「我要加入」的状态
+  if (currentId && dom.detailModal && !dom.detailModal.hidden) {
+    const opened = readInvitations().find((item) => item.id === currentId);
+    if (opened) renderJoinBox(opened);
+  }
+  updateBadges();
+  closeProfile();
+  showToast("资料已保存，发布邀约时会自动填上。");
+});
+
+/* ---------- 私信 ---------- */
+
+let dmThreadId = null;
+
+function readDms() {
+  try {
+    const raw = localStorage.getItem(DM_KEY);
+    const list = raw ? JSON.parse(raw) : [];
+    return Array.isArray(list) ? list : [];
+  } catch (error) {
+    return [];
+  }
+}
+
+function saveDms(list) {
+  try {
+    localStorage.setItem(DM_KEY, JSON.stringify(list));
+  } catch (error) {
+    showToast("这个浏览器不让保存私信，刷新后会丢。");
+  }
+}
+
+function formatStamp(timestamp) {
+  if (!timestamp) return "";
+  const date = new Date(timestamp);
+  return new Intl.DateTimeFormat("zh-CN", {
+    month: "numeric",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false
+  }).format(date);
+}
+
+// 打开消息中心：默认停在有未读的那个 tab
+function openMessages() {
+  dmThreadId = null;
+  dom.dmThread.hidden = true;
+  dom.dmBackBtn.hidden = true;
+  dom.dmModal.hidden = false;
+  lockBody();
+
+  const unreadNotify = computeNotifications().filter(
+    (item) => !isSeen(item.id) && item.id.indexOf("dm:") !== 0
+  ).length;
+  switchMsgTab(unreadNotify > 0 ? "notify" : "dm");
+}
+
+// 通知 / 私信 两个 tab 的切换
+function switchMsgTab(tab) {
+  dom.dmTitle.textContent = "消息";
+  dom.msgTabs.hidden = false;
+  dom.dmThread.hidden = true;
+
+  dom.msgTabs.querySelectorAll(".msg-tab").forEach((button) => {
+    button.classList.toggle("active", button.dataset.tab === tab);
+  });
+
+  dom.notifyList.hidden = tab !== "notify";
+  dom.dmList.hidden = tab !== "dm";
+
+  if (tab === "notify") {
+    renderNotifyList();
+    // 看到通知列表就算读过这一类通知（私信要进对话才算读）
+    markSeen(
+      computeNotifications()
+        .filter((item) => item.id.indexOf("dm:") !== 0)
+        .map((item) => item.id)
+    );
+  } else {
+    renderDmList();
+  }
+
+  updateBadges();
+}
+
+function renderDmList() {
+  const list = readDms();
+  dom.dmList.replaceChildren();
+
+  if (list.length === 0) {
+    const empty = createElement("div", "dm-empty");
+    empty.append(
+      createElement("span", "emoji", "💬"),
+      document.createTextNode("还没有私信。在邀约详情里点「私信发布人」，就能单独聊。")
+    );
+    dom.dmList.append(empty);
+    return;
+  }
+
+  [...list]
+    .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))
+    .forEach((conversation) => {
+      const row = createElement("button", "dm-convo");
+      row.type = "button";
+
+      const avatar = createElement("span", "avatar", String(conversation.peer || "?").slice(0, 1));
+      const main = createElement("div", "dm-convo-main");
+      main.append(createElement("b", "", conversation.peer || "对方"));
+
+      const last = conversation.messages[conversation.messages.length - 1];
+      const preview = last ? `${last.from === "me" ? "我：" : ""}${last.text}` : "还没有消息，说句你好吧";
+      main.append(createElement("small", "", `${conversation.inviteTitle || "邀约"} · ${preview}`));
+
+      row.append(avatar, main, createElement("span", "dm-convo-time", formatStamp(conversation.updatedAt)));
+      row.addEventListener("click", () => showDmThread(conversation.id));
+      dom.dmList.append(row);
+    });
+}
+
+function showDmThread(id) {
+  const conversation = readDms().find((entry) => entry.id === id);
+  if (!conversation) return;
+  dmThreadId = id;
+  dom.dmTitle.textContent = conversation.peer;
+  dom.msgTabs.hidden = true;
+  dom.notifyList.hidden = true;
+  dom.dmList.hidden = true;
+  dom.dmThread.hidden = false;
+  dom.dmBackBtn.hidden = false;
+  renderDmMessages(conversation);
+
+  // 进到这个对话，就算把这人的私信都读过了
+  markSeen(conversation.messages.map((message, index) => `dm:${conversation.id}:${index}`));
+  dom.dmInput.focus();
+}
+
+function renderDmMessages(conversation) {
+  dom.dmMessages.replaceChildren();
+
+  if (!conversation.messages.length) {
+    dom.dmMessages.append(
+      createElement("p", "comment-empty", `跟「${conversation.peer}」打个招呼，问问几点、在哪儿集合。`)
+    );
+    return;
+  }
+
+  conversation.messages.forEach((message) => {
+    const bubble = createElement("div", `bubble ${message.from === "me" ? "me" : "peer"}`, message.text);
+    bubble.append(createElement("time", "", formatStamp(message.at)));
+    dom.dmMessages.append(bubble);
+  });
+
+  dom.dmMessages.scrollTop = dom.dmMessages.scrollHeight;
+}
+
+// 从详情页点「私信发布人」：没有这个人的会话就新建一个
+function openDmWith(peerName, invite) {
+  const profile = getProfile();
+  if (!profile.nick) {
+    showToast("先填个昵称，别人才知道是谁在跟你聊。");
+    openProfile();
+    return;
+  }
+  if (peerName === profile.nick) {
+    showToast("这条是你自己发的，不用私信自己啦。");
+    return;
+  }
+
+  const id = `${peerName}::${invite.id}`;
+  const list = readDms();
+  if (!list.some((entry) => entry.id === id)) {
+    list.push({
+      id,
+      peer: peerName,
+      inviteId: invite.id,
+      inviteTitle: invite.location,
+      messages: [],
+      updatedAt: Date.now()
+    });
+    saveDms(list);
+  }
+
+  dom.dmModal.hidden = false;
+  lockBody();
+  renderDmList();
+  showDmThread(id);
+}
+
+function closeDm() {
+  dom.dmModal.hidden = true;
+  dmThreadId = null;
+  lockBody();
+  resetNav();
+}
+
+dom.dmBtn.addEventListener("click", openMessages);
+dom.closeDmBtn.addEventListener("click", closeDm);
+document.querySelector("[data-close-dm]").addEventListener("click", closeDm);
+dom.dmBackBtn.addEventListener("click", () => {
+  dmThreadId = null;
+  dom.dmThread.hidden = true;
+  dom.dmBackBtn.hidden = true;
+  switchMsgTab("dm");
+});
+
+dom.msgTabs.addEventListener("click", (event) => {
+  const button = event.target.closest(".msg-tab");
+  if (!button) return;
+  switchMsgTab(button.dataset.tab);
+});
+
+dom.dmToHostBtn.addEventListener("click", () => {
+  const item = readInvitations().find((entry) => entry.id === currentId);
+  if (!item) return;
+  openDmWith(item.nickname, { id: item.id, location: item.location });
+});
+
+dom.dmForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  if (!dmThreadId) return;
+
+  const text = dom.dmInput.value.trim();
+  if (!text) return;
+
+  const list = readDms();
+  const conversation = list.find((entry) => entry.id === dmThreadId);
+  if (!conversation) return;
+
+  conversation.messages.push({ from: "me", text, at: Date.now() });
+  conversation.updatedAt = Date.now();
+  saveDms(list);
+  dom.dmInput.value = "";
+  renderDmMessages(conversation);
+});
+
+/* ==========================================================
+   消息通知 + 未读红点
+   ----------------------------------------------------------
+   通知是「现算」出来的，不另存一份：
+   · 我的邀约被人加入
+   · 有人在我的邀约下留言
+   · 收到的私信
+   已读状态单独存一个列表，红点数字 = 这些通知里没读过的条数。
+   ========================================================== */
+
+const NOTIFY_SEEN_KEY = "zhaodazi-notify-seen-v1";
+
+function readSeen() {
+  try {
+    const raw = localStorage.getItem(NOTIFY_SEEN_KEY);
+    const list = raw ? JSON.parse(raw) : [];
+    return Array.isArray(list) ? list : [];
+  } catch (error) {
+    return [];
+  }
+}
+
+function isSeen(id) {
+  return readSeen().includes(id);
+}
+
+function markSeen(ids) {
+  if (!ids || !ids.length) return;
+  const merged = [...new Set([...readSeen(), ...ids])].slice(-400);
+  try {
+    localStorage.setItem(NOTIFY_SEEN_KEY, JSON.stringify(merged));
+  } catch (error) {
+    // 不让写就算了，刷新后红点会再出现一次
+  }
+  updateBadges();
+}
+
+function computeNotifications() {
+  const me = getProfile().nick;
+  if (!me) return [];
+
+  const list = [];
+
+  readInvitations().forEach((item) => {
+    if (item.nickname !== me) return;
+
+    item.joined.forEach((nick) => {
+      if (!nick || nick === me) return;
+      list.push({
+        id: `join:${item.id}:${nick}`,
+        icon: "🤝",
+        at: item.createdAt || 0,
+        text: `${nick} 加入了你的「${item.location}」`,
+        action: { type: "detail", inviteId: item.id }
+      });
+    });
+
+    item.comments.forEach((comment, index) => {
+      if (!comment || comment.nick === me) return;
+      list.push({
+        id: `comment:${item.id}:${index}:${comment.nick}`,
+        icon: "💬",
+        at: item.createdAt || 0,
+        text: `${comment.nick} 在你的「${item.location}」下留言：${comment.text}`,
+        action: { type: "detail", inviteId: item.id }
+      });
+    });
+  });
+
+  readDms().forEach((conversation) => {
+    conversation.messages.forEach((message, index) => {
+      if (message.from !== "peer") return;
+      list.push({
+        id: `dm:${conversation.id}:${index}`,
+        icon: "✉️",
+        at: message.at || 0,
+        text: `${conversation.peer} 私信你：${message.text}`,
+        action: { type: "dm", convId: conversation.id }
+      });
+    });
+  });
+
+  return list.sort((a, b) => (b.at || 0) - (a.at || 0));
+}
+
+function unreadNotifications() {
+  return computeNotifications().filter((item) => !isSeen(item.id));
+}
+
+function renderNotifyList() {
+  // 私信那一类放在「私信」tab 里，这里只放加入 / 留言这类通知，避免同一条出现两次
+  const list = computeNotifications().filter((item) => item.id.indexOf("dm:") !== 0);
+  dom.notifyList.replaceChildren();
+
+  if (!list.length) {
+    const empty = createElement("div", "dm-empty");
+    empty.append(createElement("span", "emoji", "🔔"));
+
+    const me = getProfile().nick;
+    empty.append(
+      document.createTextNode(
+        me
+          ? "还没有新消息。有人加入你的邀约、给你留言或私信你，都会出现在这里。"
+          : "先在「我的」里填个昵称，系统才知道哪些通知是发给你的。"
+      )
+    );
+
+    const demo = createElement("button", "secondary-btn", "演示：收到一条新私信");
+    demo.type = "button";
+    demo.style.marginTop = "16px";
+    demo.addEventListener("click", simulateIncomingMessage);
+    empty.append(demo);
+
+    dom.notifyList.append(empty);
+    return;
+  }
+
+  list.forEach((item) => {
+    const unread = !isSeen(item.id);
+    const row = createElement("button", unread ? "notify-item unread" : "notify-item");
+    row.type = "button";
+
+    const main = createElement("div", "notify-main");
+    main.append(createElement("p", "", item.text));
+    if (item.at) main.append(createElement("time", "", formatStamp(item.at)));
+
+    row.append(createElement("span", "notify-icon", item.icon), main);
+    if (unread) row.append(createElement("span", "notify-dot"));
+
+    row.addEventListener("click", () => openNotification(item));
+    dom.notifyList.append(row);
+  });
+}
+
+// 点通知：私信就进对话，其他都是回到那条邀约详情
+function openNotification(item) {
+  markSeen([item.id]);
+
+  if (item.action.type === "dm") {
+    switchMsgTab("dm");
+    showDmThread(item.action.convId);
+    return;
+  }
+
+  const invite = readInvitations().find((entry) => entry.id === item.action.inviteId);
+  if (!invite) {
+    showToast("这条邀约已经不在了。");
+    renderNotifyList();
+    return;
+  }
+
+  closeDm();
+  openDetail(invite.id);
+}
+
+// 顶栏「消息」、底部导航、两个 tab 上的数字都从这里刷新
+function updateBadges() {
+  const list = computeNotifications();
+  const unread = list.filter((item) => !isSeen(item.id));
+  const label = unread.length > 99 ? "99+" : String(unread.length);
+
+  if (dom.dmDot) {
+    dom.dmDot.hidden = unread.length === 0;
+    dom.dmDot.textContent = label;
+  }
+
+  const dmUnread = unread.filter((item) => item.id.indexOf("dm:") === 0).length;
+  const notifyUnread = unread.length - dmUnread;
+
+  if (dom.notifyCount) {
+    dom.notifyCount.hidden = notifyUnread === 0;
+    dom.notifyCount.textContent = notifyUnread > 99 ? "99+" : String(notifyUnread);
+  }
+
+  if (dom.dmCount) {
+    dom.dmCount.hidden = dmUnread === 0;
+    dom.dmCount.textContent = dmUnread > 99 ? "99+" : String(dmUnread);
+  }
+
+  if (dom.mobileNav) {
+    const navDm = dom.mobileNav.querySelector('button[data-nav="dm"]');
+    if (navDm) {
+      let badge = navDm.querySelector(".badge-dot");
+      if (unread.length > 0) {
+        if (!badge) {
+          badge = createElement("span", "badge-dot");
+          navDm.append(badge);
+        }
+        badge.hidden = false;
+        badge.textContent = label;
+      } else if (badge) {
+        badge.remove();
+      }
+    }
+  }
+}
+
+// 纯前端收不到真消息，这个按钮只给课堂演示用：假装「对方」回你一句，
+// 好把红点 / 未读 / 通知列表完整走一遍。接了后端就把这个函数删掉。
+function simulateIncomingMessage() {
+  const me = getProfile().nick;
+  if (!me) {
+    showToast("先填个昵称吧，不然不知道这条消息发给谁。");
+    openProfile();
+    return;
+  }
+
+  const candidates = readInvitations().filter((item) => item.nickname && item.nickname !== me);
+  const target = candidates[0] || { id: "demo-1", location: "沙坪坝区 · 三峡广场", nickname: "山城小面" };
+
+  const id = `${target.nickname}::${target.id}`;
+  const list = readDms();
+  let conversation = list.find((entry) => entry.id === id);
+  if (!conversation) {
+    conversation = {
+      id,
+      peer: target.nickname,
+      inviteId: target.id,
+      inviteTitle: target.location,
+      messages: [],
+      updatedAt: Date.now()
+    };
+    list.push(conversation);
+  }
+
+  conversation.messages.push({
+    from: "peer",
+    text: "在的！周六六点半三峡广场地铁站 A 口，可以吗？",
+    at: Date.now()
+  });
+  conversation.updatedAt = Date.now();
+  saveDms(list);
+
+  renderNotifyList();
+  updateBadges();
+  showToast("演示：收到一条新私信，看右上角红点。");
+}
+
+/* ---------- 手机底部导航 ---------- */
+
+function setActiveNav(name) {
+  if (!dom.mobileNav) return;
+  dom.mobileNav.querySelectorAll("button[data-nav]").forEach((button) => {
+    button.classList.toggle("active", button.dataset.nav === name);
+  });
+}
+
+if (dom.mobileNav) {
+  dom.mobileNav.addEventListener("click", (event) => {
+    const button = event.target.closest("button[data-nav]");
+    if (!button) return;
+    const nav = button.dataset.nav;
+    setActiveNav(nav === "list" ? "list" : nav);
+
+    if (nav === "list") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } else if (nav === "post") {
+      openModal();
+    } else if (nav === "dm") {
+      openMessages();
+    } else if (nav === "me") {
+      openProfile();
+    }
+  });
+  setActiveNav("list");
+}
+
+// 关掉弹窗后，底部导航回到「邀约」高亮
+function resetNav() {
+  setActiveNav("list");
+}
+
+/* ---------- 键盘 Esc 关闭 ---------- */
+
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape") return;
+  if (dom.dmModal && !dom.dmModal.hidden) {
+    if (dom.dmThread && !dom.dmThread.hidden) {
+      dom.dmBackBtn.click();
+    } else {
+      closeDm();
+    }
+    return;
+  }
+  if (dom.profileModal && !dom.profileModal.hidden) closeProfile();
+});
+
+applyProfileToUI();
+updateBadges();
