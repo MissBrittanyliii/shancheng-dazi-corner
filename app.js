@@ -1,11 +1,89 @@
-// localStorage 里的“抽屉”名字：同一个浏览器里用它找到我们保存的数据。
-// 注意：这个 key 不要改。改了就读不到以前发的帖子了。
+// 浏览器本地键：昵称、资料、私信、通知、主题等非邀约数据。
+// 邀约发布与列表读取走 invitationApi，不再使用 localStorage。
 const STORAGE_KEY = "zhaodazi-chongqing-invitations-v1";
 // 两个额外的备份抽屉。代码更新时主抽屉万一被清掉，还能从备份找回来。
 const BACKUP_KEY = "zhaodazi-chongqing-invitations-backup-v1";
 const SESSION_KEY = "zhaodazi-chongqing-invitations-session-v1";
 // 记住上次用的昵称，下次发布、加入、留言时自动填上。
 const NICKNAME_KEY = "zhaodazi-nickname-v1";
+
+// 云服务公开配置：publishableKey 只用来识别应用，不带任何权限，泄露也不会被人改数据。
+// 真正的管理员密钥、数据库密码全部留在服务端，前端永远不会出现。
+const CLOUD_CONFIG = {
+  endpoint: "https://shancheng-dazi.app.workbuddy.host",
+  oauthRelayBaseUrl: "https://www.workbuddy.cn/v2/as/genie-baas/oauth",
+  publishableKey: "wbpk_IPl80wq2uMj3iqlZ4xRDGP_55KFnYGNldjX0HJewE87QXCOPTPbKqkQ"
+};
+
+// 全局只初始化一次，所有模块共用这一个客户端
+const cloud = window.WorkBuddyCloud
+  ? window.WorkBuddyCloud.createWorkBuddyCloud(CLOUD_CONFIG)
+  : null;
+
+/* ---------- 数据层 API 门面：统一 { data, error: { code, message } } ---------- */
+// 云数据库直连没有 HTTP 状态码，这一层把 SDK 的报错压成统一结构。
+const SCHOOL_OPTIONS = ["重庆大学","西南大学","重庆邮电大学","四川美术学院","重庆师范大学","重庆医科大学","重庆交通大学","重庆移通学院","其他",""];
+
+function toDataError(error) {
+  if (!error) return null;
+  const source = error.error || error;
+  return {
+    code: String(source.code || source.kind || source.status || "CLOUD_ERROR"),
+    message: String(source.message || "数据服务暂时不可用，请稍后重试")
+  };
+}
+
+function validateInvitationPayload(payload) {
+  if (!["吃饭", "出行", "看展"].includes(payload.type)) return "类型只能是吃饭 / 出行 / 看展";
+  if (!SCHOOL_OPTIONS.includes(payload.school || "")) return "学校不在可选范围内";
+  if (!payload.location || payload.location.length > 40) return "地点不能为空且不能超过 40 字";
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(payload.event_time_local || "")) return "时间格式应为 YYYY-MM-DDTHH:mm";
+  if (!Array.isArray(payload.tags) || payload.tags.length < 1 || payload.tags.length > 6) return "标签至少 1 个、最多 6 个";
+  if (payload.tags.some((tag) => !tag || tag.length > 12)) return "每个标签 1–12 字";
+  if (!payload.description || payload.description.length > 80) return "描述不能为空且不能超过 80 字";
+  if (!payload.nickname || payload.nickname.length > 16) return "昵称不能为空且不能超过 16 字";
+  if (![2, 3, 4, 6].includes(payload.max_people)) return "人数只能是 2 / 3 / 4 / 6";
+  const image = payload.image_data || "";
+  if (image && !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(image)) return "图片格式不支持";
+  if (image.length > 200000) return "图片太大，请换一张小一点的";
+  return null;
+}
+
+const invitationApi = {
+  async list() {
+    if (!cloud) return { data: null, error: { code: "CLOUD_UNAVAILABLE", message: "云服务脚本未加载，请检查网络" } };
+    try {
+      const { data, error } = await cloud.database
+        .from("invitations")
+        .select("*")
+        .order("created_at", { ascending: false });
+      if (error) return { data: null, error: toDataError(error) };
+      return { data: data || [], error: null };
+    } catch (error) {
+      return { data: null, error: toDataError(error) };
+    }
+  },
+
+  async create(payload) {
+    const invalid = validateInvitationPayload(payload);
+    if (invalid) return { data: null, error: { code: "INVALID_INPUT", message: invalid } };
+    if (!cloud) return { data: null, error: { code: "CLOUD_UNAVAILABLE", message: "云服务脚本未加载，请检查网络" } };
+    try {
+      const { data, error } = await cloud.database
+        .from("invitations")
+        .insert(payload)
+        .select();
+      if (error) return { data: null, error: toDataError(error) };
+      if (!data || !data.length) return { data: null, error: { code: "EMPTY_RESULT", message: "服务端没有返回新邀约" } };
+      return { data: data[0], error: null };
+    } catch (error) {
+      return { data: null, error: toDataError(error) };
+    }
+  }
+};
+
+// 云端列表缓存：页面显示、搜索筛选、详情都读这里
+let cloudInvitations = null;
 
 // 假数据的演示配图：用内联 SVG 画，不依赖外部图片，离线也能显示。
 function placeholderImage(type) {
@@ -294,15 +372,36 @@ function withDefaults(item) {
   };
 }
 
+// 把云数据库的一行，转成页面一直在用的邀约结构
+function mapCloudRow(row) {
+  return withDefaults({
+    id: row.id,
+    type: row.type,
+    school: row.school || "",
+    location: row.location,
+    time: row.event_time_local || "",
+    tags: Array.isArray(row.tags) ? row.tags : [],
+    description: row.description,
+    nickname: row.nickname,
+    max: row.max_people,
+    image: row.image_data || "",
+    joined: Array.isArray(row.joined) ? row.joined : [],
+    comments: Array.isArray(row.comments) ? row.comments : [],
+    createdAt: Number(row.created_at) || 0
+  });
+}
+
 // 我们的帖子 id 形如 user-1733456789000，可以从中取出发布时间。
 function timestampFromId(id) {
   const match = String(id || "").match(/(\d{13})/);
   return match ? Number(match[1]) : 0;
 }
 
-// 从三个地方依次找数据：localStorage 主抽屉 → localStorage 备份 → sessionStorage → 内存 → 假数据。
-// 这样即使某一次代码更新碰掉了其中一个抽屉，之前的帖子也不会丢。
+// 云端缓存优先；下面的本地读取只作为程序内部兜底路径。
+// 正式数据来自 invitationApi.list()。
 function readInvitations() {
+  if (cloudInvitations) return cloudInvitations.map(withDefaults);
+
   const keys = [STORAGE_KEY, BACKUP_KEY];
 
   for (const key of keys) {
@@ -335,7 +434,7 @@ function readInvitations() {
   return (memoryInvitations ? [...memoryInvitations] : [...defaultInvitations]).map(withDefaults);
 }
 
-// 发布时同时写进三个地方。返回 true 表示至少有一个长期存储写成功了。
+// 本地写入只用于加入 / 留言等演示态；邀约发布走 invitationApi.create()。
 function saveInvitations(invitations) {
   memoryInvitations = invitations;
   const json = JSON.stringify(invitations);
@@ -502,8 +601,7 @@ function renderSchoolFilters() {
 
 /* ---------- 列表的加载 / 失败状态 ---------- */
 
-// 首屏先显示骨架卡片，数据到了再换成真卡片。
-// 现在数据在本机，几乎是瞬间；接上后端以后这段会真的看得见。
+// 首屏先显示骨架卡片，云端数据到了再换成真卡片。
 let listState = "loading";
 
 function renderSkeleton() {
@@ -523,13 +621,16 @@ function renderSkeleton() {
   dom.list.append(wrap);
 }
 
-function renderErrorState() {
+function renderErrorState(error) {
   dom.list.replaceChildren();
   dom.list.setAttribute("aria-busy", "false");
   const box = createElement("div", "empty-state error-state");
+  const detail = error && error.error ? error.error : null;
   box.append(
     createElement("div", "emoji", "😵"),
-    createElement("p", "", "加载失败，点这里重试。邀约没加载出来，可能是网断了，也可能只是卡了一下。")
+    createElement("p", "", detail
+      ? `加载失败（${detail.code}）：${detail.message}`
+      : "加载失败，点这里重试。邀约没加载出来，可能是网断了，也可能只是卡了一下。")
   );
   const retry = createElement("button", "primary-btn", "点这里重试");
   retry.type = "button";
@@ -538,26 +639,22 @@ function renderErrorState() {
   dom.list.append(box);
 }
 
-// 数据入口：现在读本机浏览器，换成后端时只需要改这一个函数里的一句话。
-// 用 ?demoError 打开会先失败一次；点「点这里重试」后就恢复正常，方便演示完整流程。
+// 数据入口：从云端数据库读取；用 ?demoError 打开会先失败一次，方便演示重试。
 let demoErrorUsed = false;
 
-function loadInvitations() {
-  return new Promise((resolve, reject) => {
-    const shouldFail = window.location.search.indexOf("demoError") >= 0 && !demoErrorUsed;
-    window.setTimeout(() => {
-      if (shouldFail) {
-        demoErrorUsed = true;
-        reject(new Error("模拟出来的加载失败"));
-        return;
-      }
-      try {
-        resolve(readInvitations());
-      } catch (error) {
-        reject(error);
-      }
-    }, 300);
-  });
+async function loadInvitations() {
+  const shouldFail = window.location.search.indexOf("demoError") >= 0 && !demoErrorUsed;
+  if (shouldFail) {
+    demoErrorUsed = true;
+    throw { error: { code: "DEMO_ERROR", message: "模拟出来的加载失败" } };
+  }
+
+  const { data, error } = await invitationApi.list();
+  if (error) throw error;
+
+  cloudInvitations = (data || []).map(mapCloudRow);
+  memoryInvitations = cloudInvitations;
+  return cloudInvitations;
 }
 
 function bootList() {
@@ -569,9 +666,10 @@ function bootList() {
       renderInvitations();
     })
     .catch((error) => {
-      console.warn("列表加载失败：", error);
+      const detail = error && error.error ? error : { error: toDataError(error) };
+      console.warn("列表加载失败：", detail.error.code, detail.error.message);
       listState = "error";
-      renderErrorState();
+      renderErrorState(detail);
     });
 }
 
@@ -701,12 +799,12 @@ document.addEventListener("keydown", (event) => {
   if (!dom.detailModal.hidden) closeDetail();
 });
 
-dom.form.addEventListener("submit", (event) => {
+dom.form.addEventListener("submit", async (event) => {
   event.preventDefault();
 
   try {
     const type = document.getElementById("type").value;
-    const school = document.getElementById("school").value;
+    const school = document.getElementById("school").value || "";
     const location = document.getElementById("location").value.trim();
     const time = document.getElementById("time").value;
     const description = document.getElementById("description").value.trim();
@@ -720,33 +818,24 @@ dom.form.addEventListener("submit", (event) => {
       return;
     }
 
-    const newInvitation = withDefaults({
-      id: `user-${Date.now()}`,
+    const payload = {
       type,
       school,
       location,
-      time,
+      event_time_local: time,
       tags,
       description,
       nickname,
-      max,
-      image: pendingPhoto,
-      joined: [],
-      comments: [],
-      createdAt: Date.now()
-    });
+      max_people: max,
+      image_data: pendingPhoto || ""
+    };
 
-    // 把新邀约放到数组最前面，它就会变成列表第一张卡片。
-    const nextInvitations = [newInvitation, ...readInvitations()];
-    const persisted = saveInvitations(nextInvitations);
+    const { data, error } = await invitationApi.create(payload);
+    if (error) throw error;
 
-    // 图存满了（浏览器一般给 5MB）就把图片去掉再存一次，至少别让帖子丢掉
-    let photoDropped = false;
-    if (!persisted && pendingPhoto) {
-      photoDropped = true;
-      nextInvitations[0] = Object.assign({}, newInvitation, { image: "" });
-      saveInvitations(nextInvitations);
-    }
+    const created = mapCloudRow(data);
+    cloudInvitations = [created, ...(cloudInvitations || [])];
+    memoryInvitations = cloudInvitations;
 
     pendingPhoto = "";
     paintPhotoPreview();
@@ -763,19 +852,13 @@ dom.form.addEventListener("submit", (event) => {
     renderInvitations();
     updateBadges();
     closeModal();
-
-    if (persisted) {
-      showToast("发布成功，邀约已显示在列表最上面。");
-    } else if (photoDropped) {
-      showToast("这台设备的存储快满了，这次先不存图片，邀约本身已经发出去。");
-    } else {
-      showToast("发布成功，但当前环境不支持长期保存，刷新后可能消失。");
-    }
+    showToast("发布成功，邀约已保存到云端，换设备也能看到。");
 
     dom.list.firstElementChild?.scrollIntoView({ behavior: "smooth", block: "center" });
   } catch (error) {
-    console.error(error);
-    showToast("发布时出错了，请打开浏览器控制台看看。");
+    const detail = error && error.error ? error : { error: toDataError(error) };
+    console.error("发布失败：", detail.error.code, detail.error.message);
+    showToast(`发布失败（${detail.error.code}）：${detail.error.message}`);
   }
 });
 

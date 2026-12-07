@@ -2436,3 +2436,127 @@ html[data-theme="night"] .notify-item.unread {
     animation: none;
   }
 }
+
+/* ==========================================================
+   数据层待办（只新增样式，原有样式未改动）
+   ========================================================== */
+
+.datatodo-panel {
+  margin-bottom: 22px;
+}
+
+.datatodo-summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 13px 20px;
+  background: var(--surface);
+  border: 2px solid rgba(255, 255, 255, 0.92);
+  border-radius: 28px 28px 24px 30px / 30px 26px 28px 24px;
+  box-shadow: var(--shadow);
+}
+
+.datatodo-summary::-webkit-details-marker {
+  display: none;
+}
+
+.datatodo-panel[open] .datatodo-summary {
+  border-radius: 26px 26px 0 0;
+}
+
+.datatodo-title {
+  font-family: var(--font-hand);
+  font-size: 19px;
+  font-weight: 700;
+}
+
+.datatodo-count {
+  border-radius: 999px;
+  padding: 4px 11px;
+  background: #ffe3ec;
+  color: #c95570;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.datatodo-hint {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.datatodo-body {
+  background: var(--surface);
+  border: 2px solid rgba(255, 255, 255, 0.92);
+  border-top: 0;
+  border-radius: 0 0 24px 30px / 0 0 28px 24px;
+  box-shadow: var(--shadow);
+  padding: 16px 20px 18px;
+}
+
+.datatodo-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.datatodo-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: var(--surface-soft);
+  cursor: pointer;
+}
+
+.datatodo-item input {
+  margin: 4px 0 0;
+  accent-color: var(--accent-dark);
+  flex: 0 0 auto;
+}
+
+.datatodo-no {
+  flex: 0 0 auto;
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--accent-dark);
+}
+
+.datatodo-item b {
+  display: block;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.datatodo-item small {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.datatodo-item input:checked ~ span:last-child b {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+
+.datatodo-foot {
+  margin: 12px 2px 0;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+@media (max-width: 760px) {
+  .datatodo-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .datatodo-hint {
+    display: none;
+  }
+}

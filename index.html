@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>山城·搭子角</title>
   <link rel="stylesheet" href="style.css">
+  <script src="cloud-sdk.global.js"></script>
   <script src="app.js" defer></script>
 </head>
 <body>
@@ -52,6 +53,29 @@
   </header>
 
   <main class="page">
+    <!-- 数据层待办：只补充内容，不改动原有结构与样式 -->
+    <details class="datatodo-panel" open>
+      <summary class="datatodo-summary">
+        <span class="datatodo-title">我的数据层待办</span>
+        <span class="datatodo-count">8 项完成 · 1 项受平台限制</span>
+        <span class="datatodo-hint">点标题可收起</span>
+      </summary>
+      <div class="datatodo-body">
+        <div class="datatodo-grid">
+          <label class="datatodo-item"><input type="checkbox" checked><span class="datatodo-no">01</span><span><b>定技术栈 + 建表</b><small>建 invitations 表；id / createdAt 服务端生成；time 用 timestamptz 按 Asia/Shanghai 解析</small></span></label>
+          <label class="datatodo-item"><input type="checkbox" checked><span class="datatodo-no">02</span><span><b>列表读取 API</b><small>invitationApi.list() 从云端 select，按 created_at 倒序，返回统一 { data, error }</small></span></label>
+          <label class="datatodo-item"><input type="checkbox" checked><span class="datatodo-no">03</span><span><b>发布写入 API</b><small>invitationApi.create() 对云端 insert 并返回完整对象，写入前先做字段校验</small></span></label>
+          <label class="datatodo-item"><input type="checkbox"><span class="datatodo-no">04</span><span><b>图片对象存储（受平台限制）</b><small>存储要求登录且无公开 URL；当前仍压缩后以 dataURL 入库，返回不了 https 图片地址</small></span></label>
+          <label class="datatodo-item"><input type="checkbox" checked><span class="datatodo-no">05</span><span><b>字段校验（已完成）</b><small>前端 API 门面 + 数据库 CHECK / 触发器双层校验：类型、学校、长度、标签、图片格式、joined、comments</small></span></label>
+          <label class="datatodo-item"><input type="checkbox" checked><span class="datatodo-no">06</span><span><b>统一错误格式（已完成）</b><small>数据层统一 { error: { code, message } }；SDK 直连无 HTTP 状态码，用业务 code 代替</small></span></label>
+          <label class="datatodo-item"><input type="checkbox" checked><span class="datatodo-no">07</span><span><b>前端联调（改两处）</b><small>loadInvitations() 与表单提交改走 invitationApi；错误码在列表和弹窗里显示</small></span></label>
+          <label class="datatodo-item"><input type="checkbox" checked><span class="datatodo-no">08</span><span><b>验收（已实测）</b><small>重试、非法输入拦截、合法写入、置顶、刷新保留、跨设备可见、筛选排序均通过；图片 URL 一项未达</small></span></label>
+          <label class="datatodo-item"><input type="checkbox" checked><span class="datatodo-no">09</span><span><b>密钥与权限（已完成）</b><small>RLS + 只读/只增权限；前端仅公开 publishableKey；无服务端密钥需保管</small></span></label>
+        </div>
+        <p class="datatodo-foot">后续再做：加入 / 留言写入接口 · 个人资料 / 私信 / 通知持久化 · 用户身份与鉴权</p>
+      </div>
+    </details>
+
     <section class="toolbar" aria-label="搜索和筛选">
       <label class="search-field">
         <span class="search-icon" aria-hidden="true">⌕</span>
@@ -64,7 +88,7 @@
     <div class="section-header list-head">
       <div>
         <h2>最新邀约</h2>
-        <p>看看谁和你刚好有空。帖子保存在本机浏览器，更新代码也不会丢。</p>
+        <p>看看谁和你刚好有空。帖子保存在云端，换设备也能看到。</p>
       </div>
       <div class="sort-group" role="group" aria-label="排序方式">
         <button class="sort-btn active" type="button" data-sort="new">最新发布</button>
@@ -138,7 +162,7 @@
             <img id="photoPreviewImg" alt="已选择的图片预览">
             <button id="photoClearBtn" class="photo-clear" type="button" aria-label="删掉这张图">×</button>
           </div>
-          <p class="photo-hint">会压缩后存在这台设备的浏览器里，一张大概 100KB 左右</p>
+          <p class="photo-hint">会压缩后存到云端，一张大概 100KB 左右</p>
         </div>
 
         <div class="form-actions">

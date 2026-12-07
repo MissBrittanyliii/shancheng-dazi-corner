@@ -14,7 +14,7 @@ https://shancheng-dazi-corner.app.workbuddy.host/?sharecode=43ORANGH6V
 | --- | --- |
 | `index.html` | 页面结构：顶部栏、邀约列表、发布表单、详情/私信/资料弹窗 |
 | `style.css` | 全部样式：配色、手绘风卡片、昼夜主题、背景动画、手机端适配 |
-| `app.js` | 全部逻辑：邀约的增删改查、搜索筛选排序、详情、留言、私信、图片压缩与本地存储 |
+| `app.js` | 全部逻辑：数据层 API 门面、云端读写、搜索筛选排序、详情、留言、私信、图片压缩 |
 | `FIELD_AGREEMENT.md` | 给后端对接用的字段约定：字段名、类型、必填项、枚举、接口形态 |
 
 ## 怎么运行
@@ -25,6 +25,6 @@ https://shancheng-dazi-corner.app.workbuddy.host/?sharecode=43ORANGH6V
 
 ## 数据存在哪
 
-当前是纯前端演示版：邀约、留言、私信、个人资料都保存在**各自浏览器的 localStorage / sessionStorage** 里，不会在不同人之间共享。刷新页面、更新代码都不会丢，但换浏览器或换设备看不到。
+邀约已接入 WorkBuddy 云数据库（`invitations` 表）：发布后所有人可见，换浏览器、换设备都能看到，刷新不会丢。前端只使用公开配置 `publishableKey`，它不带权限；数据库密钥和服务端凭证不下发到浏览器。
 
-要接后端时，把 `app.js` 里的 `loadInvitations()` 换成真实的 `fetch` 即可，字段约定见 `FIELD_AGREEMENT.md`。
+图片压缩后以 dataURL 文本存入数据库（单条约 60–120KB，上限 20 万字符）。对象存储需要登录态且平台不提供公开 URL，因此暂未接入；发布、列表读取由 `app.js` 的 `invitationApi` 门面统一处理，错误格式为 `{ error: { code, message } }`。前端与数据库双层字段校验已开启。公开留言、私信、个人资料仍是本机浏览器演示数据。
