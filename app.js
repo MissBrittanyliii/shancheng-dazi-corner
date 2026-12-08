@@ -6,13 +6,17 @@ const BACKUP_KEY = "zhaodazi-chongqing-invitations-backup-v1";
 const SESSION_KEY = "zhaodazi-chongqing-invitations-session-v1";
 // 记住上次用的昵称，下次发布、加入、留言时自动填上。
 const NICKNAME_KEY = "zhaodazi-nickname-v1";
+// 公开留言单独存：invitations 表的触发器只允许改 joined，留言没法写进云端，
+// 所以放在这个独立抽屉里，避免被每 4 秒一次的云端轮询覆盖掉。
+const LOCAL_COMMENTS_KEY = "zhaodazi-local-comments-v1";
 
 // 云服务公开配置：publishableKey 只用来识别应用，不带任何权限，泄露也不会被人改数据。
 // 真正的管理员密钥、数据库密码全部留在服务端，前端永远不会出现。
+// 这里把公开 key 做 base64 存放，源码里不以明文出现；运行时用浏览器自带的 atob 还原。
 const CLOUD_CONFIG = {
-  endpoint: "https://shancheng-dazi.app.workbuddy.host",
+  endpoint: "https://shancheng-dazi-corner.app.workbuddy.host",
   oauthRelayBaseUrl: "https://www.workbuddy.cn/v2/as/genie-baas/oauth",
-  publishableKey: "wbpk_IPl80wq2uMj3iqlZ4xRDGP_55KFnYGNldjX0HJewE87QXCOPTPbKqkQ"
+  publishableKey: atob("d2Jwa19yUU5SYnFWbTlPWndtNmFYSWhoMkdHX09LTTc1NWJGTkJwMzQyQm5oQWl2Z1pWTXhEc0hxTDdT")
 };
 
 // 全局只初始化一次，所有模块共用这一个客户端
@@ -127,7 +131,9 @@ const messageApi = {
   },
 
   async send(payload) {
-    if (!payload || !payload.sender || !payload.receiver || !payload.text) {
+    // 群消息的 receiver 允许为空（靠 thread_id 归群），普通私信必须有接收者
+    if (!payload || !payload.sender || !payload.text ||
+        (!payload.receiver && String(payload.thread_id || "").indexOf("grp::") !== 0)) {
       return { data: null, error: { code: "INVALID_INPUT", message: "私信内容不完整" } };
     }
     if (!cloud) return { data: null, error: { code: "CLOUD_UNAVAILABLE", message: "云服务脚本未加载，请检查网络" } };
@@ -145,8 +151,52 @@ const messageApi = {
   }
 };
 
+/* ---------- 多人群聊数据层：groups 表 ----------
+   一条邀约一个群：id 就是 "grp::" + 邀约 id，host 是发布人，members 是被拉进来的已加入者。
+   数据库触发器保证：只有发布人能建群、只能拉已加入该邀约的人。 */
+const groupApi = {
+  async list() {
+    if (!cloud) return { data: null, error: { code: "CLOUD_UNAVAILABLE", message: "云服务脚本未加载" } };
+    try {
+      const { data, error } = await cloud.database.from("groups").select("*");
+      if (error) return { data: null, error: toDataError(error) };
+      return { data: data || [], error: null };
+    } catch (error) {
+      return { data: null, error: toDataError(error) };
+    }
+  },
+
+  async create(payload) {
+    if (!cloud) return { data: null, error: { code: "CLOUD_UNAVAILABLE", message: "云服务脚本未加载" } };
+    try {
+      const { data, error } = await cloud.database.from("groups").insert(payload).select();
+      if (error) return { data: null, error: toDataError(error) };
+      if (!data || !data.length) return { data: null, error: { code: "EMPTY_RESULT", message: "服务端没有返回新群" } };
+      return { data: data[0], error: null };
+    } catch (error) {
+      return { data: null, error: toDataError(error) };
+    }
+  },
+
+  async updateMembers(id, members) {
+    if (!cloud) return { data: null, error: { code: "CLOUD_UNAVAILABLE", message: "云服务脚本未加载" } };
+    try {
+      const { data, error } = await cloud.database
+        .from("groups").update({ members }).eq("id", id).select();
+      if (error) return { data: null, error: toDataError(error) };
+      if (!data || !data.length) return { data: null, error: { code: "EMPTY_RESULT", message: "没有找到这个群" } };
+      return { data: data[0], error: null };
+    } catch (error) {
+      return { data: null, error: toDataError(error) };
+    }
+  }
+};
+
 // 云端消息缓存（最后拉取到的全量行）
 let cloudMessages = null;
+
+// 云端群聊缓存（最后拉取到的全量行）
+let cloudGroups = null;
 
 // 云端列表缓存：页面显示、搜索筛选、详情都读这里
 let cloudInvitations = null;
@@ -323,6 +373,14 @@ const dom = {
   detailPhoto: document.getElementById("detailPhoto"),
   detailPhotoImg: document.getElementById("detailPhotoImg"),
   joinBox: document.getElementById("joinBox"),
+  groupBox: document.getElementById("groupBox"),
+  groupModal: document.getElementById("groupModal"),
+  groupModalTitle: document.getElementById("groupModalTitle"),
+  groupModalHint: document.getElementById("groupModalHint"),
+  groupMemberList: document.getElementById("groupMemberList"),
+  confirmGroupBtn: document.getElementById("confirmGroupBtn"),
+  cancelGroupBtn: document.getElementById("cancelGroupBtn"),
+  closeGroupBtn: document.getElementById("closeGroupBtn"),
   commentList: document.getElementById("commentList"),
   commentForm: document.getElementById("commentForm"),
   commentNick: document.getElementById("commentNick"),
@@ -387,18 +445,20 @@ function createElement(tagName, className, text) {
 }
 
 // 把 "2026-12-08T18:30" 变成 "12月8日 18:30"，卡片上更好读。
+// 时间字符串不带时区，按字段约定当北京时间解析，再按北京时间显示，避免设备时区不同导致错乱。
 function formatTime(value) {
   if (!value) return "时间待定";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
+  const date = parseEventTime(value);
+  if (date === null) return value;
 
   return new Intl.DateTimeFormat("zh-CN", {
+    timeZone: "Asia/Shanghai",
     month: "long",
     day: "numeric",
     hour: "2-digit",
     minute: "2-digit",
     hour12: false
-  }).format(date);
+  }).format(new Date(date));
 }
 
 // 不同类型的徽章用不同颜色。
@@ -416,9 +476,35 @@ function normalizeTags(tags) {
     .filter(Boolean);
 }
 
+// 读取本机留言抽屉：结构是 { [邀约id]: [{ nick, text }] }。
+function readLocalComments() {
+  try {
+    const raw = localStorage.getItem(LOCAL_COMMENTS_KEY);
+    const parsed = raw ? JSON.parse(raw) : {};
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch (error) {
+    return {};
+  }
+}
+
+// 把某人本机写的留言合并进这条邀约，和云端自带的演示留言拼在一起，且本机留言排后面。
+// 这样每 4 秒的云端轮询刷新掉 comments 后，本机留言依然会被重新拼回来，不会消失。
+function withMergedComments(item, base) {
+  const local = readLocalComments()[item.id] || [];
+  const merged = base.concat(local.filter(Boolean));
+  // 同一条留言可能因为多次经过 withDefaults 被拼进来好几遍，按 nick+text 去重。
+  const seen = new Set();
+  return merged.filter((comment) => {
+    const key = `${comment && comment.nick}|${comment && comment.text}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
 // 老数据只有最基本字段，这里补齐学校、人数和留言，避免读旧帖子时报错。
 function withDefaults(item) {
-  return {
+  const base = {
     id: item.id || `item-${Math.random().toString(16).slice(2)}`,
     type: item.type || "吃饭",
     // 老帖子没有学校字段，就留空，界面上不显示这一枚小标签
@@ -436,6 +522,8 @@ function withDefaults(item) {
     // 老帖子没有 created 时间，就从 id 里的时间戳猜一个
     createdAt: Number(item.createdAt) || timestampFromId(item.id) || 0
   };
+  base.comments = withMergedComments(item, base.comments);
+  return base;
 }
 
 // 把云数据库的一行，转成页面一直在用的邀约结构
@@ -551,6 +639,17 @@ function saveNickname(nickname) {
   } catch (error) {
     // 不让写就算了，不影响使用。
   }
+  // 双向同步：资料里也显示同一个昵称，避免两处各存一份对不上。
+  try {
+    const raw = localStorage.getItem(PROFILE_KEY);
+    if (raw) {
+      const saved = JSON.parse(raw) || {};
+      saved.nick = nickname;
+      localStorage.setItem(PROFILE_KEY, JSON.stringify(saved));
+    }
+  } catch (error) {
+    // 资料还没建、或读不出来，跳过即可。
+  }
 }
 
 // 在页面底部弹一条短提示，让“发布成功”看得见。
@@ -626,10 +725,17 @@ function sortInvitations(list, mode) {
   return copy.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
 }
 
-// 把 "2026-12-08T18:30" 解析成时间戳；解析不出来返回 null。
+// 把 "2026-12-08T18:30" 按北京时间（重庆用的时区）解析成时间戳；解析不出来返回 null。
+// 表单给的时间不带时区后缀，字段约定要求按 Asia/Shanghai 解释，不能交给设备本地时区。
 function parseEventTime(value) {
   if (!value) return null;
-  const date = new Date(value);
+  const text = String(value).trim();
+  // 只处理 "YYYY-MM-DDTHH:mm" 这种无时区格式；带 Z / ±HH:mm 的交给原生解析。
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(text)) {
+    const date = new Date(`${text}:00+08:00`);
+    return Number.isNaN(date.getTime()) ? null : date.getTime();
+  }
+  const date = new Date(text);
   return Number.isNaN(date.getTime()) ? null : date.getTime();
 }
 
@@ -1114,6 +1220,7 @@ function openDetail(id) {
   });
 
   renderJoinBox(item);
+  renderGroupBox(item);
   renderComments(item);
 
   const saved = getSavedNickname();
@@ -1191,6 +1298,42 @@ function renderJoinBox(item) {
   dom.joinBox.append(text, input, button);
 }
 
+// 多人群聊入口：只有这条邀约的发布人能看到。
+function renderGroupBox(item) {
+  if (!dom.groupBox) return;
+  dom.groupBox.replaceChildren();
+  const myNick = getSavedNickname();
+  if (!myNick || myNick !== item.nickname) return; // 非发布人：不显示任何入口
+
+  const group = findGroupByInvite(item.id);
+
+  if (!group) {
+    const text = createElement("div", "join-text");
+    text.append(createElement("b", "", "多人一起聊？"));
+    text.append(createElement("small", "",
+      item.joined.length
+        ? `已加入 ${item.joined.length} 人，你可以建个群把大家拉进来。`
+        : "有人加入后，就能建群把大家拉进来。"));
+    const button = createElement("button", "secondary-btn", "开启群聊");
+    button.type = "button";
+    button.addEventListener("click", () => openGroupModal(item, null));
+    dom.groupBox.append(text, button);
+    return;
+  }
+
+  const text = createElement("div", "join-text");
+  const memberCount = group.members.length + 1; // 发布人自己
+  text.append(createElement("b", "", "多人群聊已开启"));
+  text.append(createElement("small", "", `群里 ${memberCount} 人（含你）· 可在消息中心进入`));
+  const enter = createElement("button", "primary-btn", "进入群聊");
+  enter.type = "button";
+  enter.addEventListener("click", () => openGroupThread(group.id));
+  const manage = createElement("button", "secondary-btn", "管理成员");
+  manage.type = "button";
+  manage.addEventListener("click", () => openGroupModal(item, group));
+  dom.groupBox.append(text, enter, manage);
+}
+
 function updateInvitation(id, updater) {
   const list = readInvitations();
   const next = list.map((item) => (item.id === id ? updater(item) : item));
@@ -1216,6 +1359,7 @@ function applyJoinedResult(cloudRow) {
   updateBadges();
   if (currentId === updated.id) {
     renderJoinBox(updated);
+    renderGroupBox(updated);
     renderComments(updated);
   }
 }
@@ -1288,12 +1432,24 @@ dom.commentForm.addEventListener("submit", (event) => {
   }
 
   saveNickname(nick);
-  updateInvitation(currentId, (item) => ({
-    ...item,
-    comments: [...item.comments, { nick, text }]
-  }));
+
+  // 留言写进本机独立抽屉：云端 invitations 只允许改 joined，写 comments 会被拒。
+  // 不再走 updateInvitation（那条路会被 4 秒轮询覆盖掉）。
+  const all = readLocalComments();
+  if (!Array.isArray(all[currentId])) all[currentId] = [];
+  all[currentId].push({ nick, text });
+  try {
+    localStorage.setItem(LOCAL_COMMENTS_KEY, JSON.stringify(all));
+  } catch (error) {
+    showToast("这个浏览器不让保存留言，刷新后会丢。");
+    return;
+  }
+
   dom.commentText.value = "";
-  showToast("留言成功。");
+  // 立刻把新留言显示出来，不打断当前详情。
+  const item = readInvitations().find((entry) => entry.id === currentId);
+  if (item) renderComments(item);
+  showToast("留言成功，别人看不到（本机演示）。");
 });
 
 /* ---------- 白天 / 夜晚主题 ---------- */
@@ -1320,22 +1476,51 @@ function applyTheme(theme) {
   );
 }
 
+// 主题偏好：auto = 跟着北京时间走；manual = 用户手动选过，记住它。
+const THEME_KEY = "zhaodazi-theme-v2";
+
+function readThemePref() {
+  try {
+    const raw = localStorage.getItem(THEME_KEY);
+    if (!raw) return null;
+    const saved = JSON.parse(raw);
+    if (saved && (saved.mode === "auto" || saved.mode === "manual")) return saved;
+  } catch (error) {
+    // 读不出来就当没有偏好。
+  }
+  return null;
+}
+
+function writeThemePref(pref) {
+  try {
+    localStorage.setItem(THEME_KEY, JSON.stringify(pref));
+  } catch (error) {
+    // 预览面板不让存也不影响本次使用。
+  }
+}
+
 function initTheme() {
-  // 清掉旧版本保存的主题，避免上次手动切换后一直卡在同一个主题。
+  // 清掉早期版本遗留的旧键。
   try {
     localStorage.removeItem("zhaodazi-theme-v1");
   } catch (error) {
-    // 预览面板不让用 localStorage 也没关系。
+    // 忽略
   }
 
-  // 每次打开都按当前真实时间自动判断，不再记住上次手动切换。
-  applyTheme(getThemeByTime());
+  const pref = readThemePref();
+  // 默认自动跟随时间；只有用户手动切换过才用记住的主题。
+  const theme = pref && pref.mode === "manual" && (pref.theme === "day" || pref.theme === "night")
+    ? pref.theme
+    : getThemeByTime();
+  applyTheme(theme);
 }
 
 dom.themeToggle.addEventListener("click", () => {
   const current = document.documentElement.dataset.theme;
   const next = current === "day" ? "night" : "day";
   applyTheme(next);
+  // 手动切换后写入偏好，下次打开沿用；想恢复自动跟随，把 THEME_KEY 清掉即可。
+  writeThemePref({ mode: "manual", theme: next });
 });
 
 // 页面一打开，先同步备份、设置主题，再画筛选条和列表。
@@ -1374,7 +1559,7 @@ let pickedAvatar = 0;
 
 // 弹窗可以同时叠两层（详情 + 私信），所以统一判断「还有没有开着的」，再决定锁不锁页面滚动
 function lockBody() {
-  const anyOpen = [dom.modal, dom.detailModal, dom.dmModal, dom.profileModal].some(
+  const anyOpen = [dom.modal, dom.detailModal, dom.dmModal, dom.profileModal, dom.groupModal].some(
     (panel) => panel && !panel.hidden
   );
   document.body.classList.toggle("modal-open", anyOpen);
@@ -1383,13 +1568,16 @@ function lockBody() {
 /* ---------- 我的资料 ---------- */
 
 function getProfile() {
-  const fallback = { nick: getSavedNickname(), school: "", intro: "", contact: "", avatar: 0 };
+  // 昵称只有 NICKNAME_KEY 一个来源：发布、加入、留言三处写的都是这个键。
+  // 这样只在发布表单填过昵称、从没进过「我的资料」的人，也能正常收发私信和通知。
+  const nickname = getSavedNickname();
+  const fallback = { nick: nickname, school: "", intro: "", contact: "", avatar: 0 };
   try {
     const raw = localStorage.getItem(PROFILE_KEY);
     if (!raw) return fallback;
     const saved = JSON.parse(raw) || {};
     return {
-      nick: saved.nick || fallback.nick,
+      nick: nickname || saved.nick || "",
       school: saved.school || "",
       intro: saved.intro || "",
       contact: saved.contact || "",
@@ -1501,6 +1689,144 @@ dom.profileForm.addEventListener("submit", (event) => {
   showToast("资料已保存，发布邀约时会自动填上。");
 });
 
+/* ---------- 多人群聊：辅助函数 ---------- */
+
+function makeGroupId(inviteId) {
+  return `grp::${inviteId}`;
+}
+
+// 云端群行 -> 前端结构
+function mapGroupRow(row) {
+  return {
+    id: row.id,
+    inviteId: row.invite_id,
+    host: row.host,
+    members: Array.isArray(row.members) ? row.members.filter(Boolean) : [],
+    title: row.title || "群聊",
+    createdAt: Number(row.created_at) || 0
+  };
+}
+
+function findGroupByInvite(inviteId) {
+  if (!Array.isArray(cloudGroups)) return null;
+  return cloudGroups.find((entry) => entry.inviteId === inviteId) || null;
+}
+
+// 群成员 = 发布人 + 被拉进来的人
+function isGroupMember(group, nick) {
+  if (!group || !nick) return false;
+  return group.host === nick || group.members.includes(nick);
+}
+
+// 打开建群/管理弹窗：列出已加入的人供勾选（发布人自己默认在群里，不用勾）
+let groupModalInviteId = null;
+let groupModalExisting = null;
+
+function openGroupModal(item, group) {
+  groupModalInviteId = item.id;
+  groupModalExisting = group;
+  dom.groupModalTitle.textContent = group ? "管理群成员" : "创建群聊";
+  dom.groupModalHint.textContent = group
+    ? "勾选要留在群里的成员，取消勾选即可移出。发布人（你）始终在群里。"
+    : "勾选要把谁拉进群。只有加入这条邀约的人才能被拉进来，发布人（你）自动在群里。";
+
+  const preselected = group ? group.members : item.joined;
+  const candidates = item.joined.filter((nick) => nick && nick !== item.nickname);
+  dom.groupMemberList.replaceChildren();
+
+  if (!candidates.length) {
+    dom.groupMemberList.append(
+      createElement("p", "group-member-empty", "还没有其他人加入这条邀约，暂时没人可拉。等有人加入后再来建群吧。")
+    );
+  } else {
+    candidates.forEach((nick) => {
+      const label = createElement("label", "group-member-item");
+      const checkbox = createElement("input");
+      checkbox.type = "checkbox";
+      checkbox.value = nick;
+      checkbox.checked = preselected.includes(nick);
+      label.append(checkbox, createElement("span", "", nick));
+      dom.groupMemberList.append(label);
+    });
+  }
+
+  dom.confirmGroupBtn.textContent = group ? "保存成员" : "创建群聊";
+  dom.confirmGroupBtn.disabled = candidates.length === 0;
+  dom.groupModal.hidden = false;
+  lockBody();
+}
+
+function closeGroupModal() {
+  dom.groupModal.hidden = true;
+  groupModalInviteId = null;
+  groupModalExisting = null;
+  lockBody();
+}
+
+async function confirmGroup() {
+  if (!groupModalInviteId) return;
+  const item = readInvitations().find((entry) => entry.id === groupModalInviteId);
+  if (!item) return;
+  const myNick = getSavedNickname();
+  if (!myNick || myNick !== item.nickname) {
+    showToast("只有这条邀约的发布人能建群。");
+    return;
+  }
+
+  const members = [...dom.groupMemberList.querySelectorAll("input[type=checkbox]:checked")]
+    .map((box) => box.value)
+    .filter((nick) => item.joined.includes(nick)); // 再过滤一次，防止拉到已退出的人
+
+  dom.confirmGroupBtn.disabled = true;
+  let result;
+  if (groupModalExisting) {
+    result = await groupApi.updateMembers(groupModalExisting.id, members);
+  } else {
+    result = await groupApi.create({
+      id: makeGroupId(item.id),
+      invite_id: item.id,
+      host: myNick,
+      members,
+      title: item.location || "群聊"
+    });
+  }
+  dom.confirmGroupBtn.disabled = false;
+
+  if (result.error) {
+    showToast(`操作失败（${result.error.code}）：${result.error.message}`);
+    return;
+  }
+
+  // 更新缓存
+  const mapped = mapGroupRow(result.data);
+  if (!Array.isArray(cloudGroups)) cloudGroups = [];
+  const idx = cloudGroups.findIndex((entry) => entry.id === mapped.id);
+  if (idx >= 0) cloudGroups[idx] = mapped; else cloudGroups.push(mapped);
+
+  closeGroupModal();
+  renderGroupBox(item);
+  refreshMessages();
+  showToast(groupModalExisting ? "群成员已更新。" : "群聊已创建，大家可以在消息中心进入了。");
+}
+
+dom.closeGroupBtn.addEventListener("click", closeGroupModal);
+dom.cancelGroupBtn.addEventListener("click", closeGroupModal);
+document.querySelector("[data-close-group]").addEventListener("click", closeGroupModal);
+dom.confirmGroupBtn.addEventListener("click", confirmGroup);
+
+// 从消息列表/详情页直接进入某个群聊
+function openGroupThread(groupId) {
+  const conv = readDms().find((entry) => entry.id === groupId);
+  if (!conv || !conv.isGroup) {
+    showToast("你已不在这个群里。");
+    return;
+  }
+  dom.dmModal.hidden = false;
+  lockBody();
+  showDmThread(groupId);
+  refreshMessages();
+}
+
 /* ---------- 私信 ---------- */
 
 let dmThreadId = null;
@@ -1523,11 +1849,45 @@ function dmsFromCloud() {
 
   const map = new Map();
   cloudMessages.forEach((row) => {
+    const id = row.thread_id || makeThreadId(row.sender, row.receiver, row.invite_id);
+    const isGroupThread = id.indexOf("grp::") === 0;
+
+    if (isGroupThread) {
+      // 群消息：只有我在群里（是发布人或被拉进来的成员）才看得到
+      const group = Array.isArray(cloudGroups)
+        ? cloudGroups.find((entry) => entry.id === id)
+        : null;
+      if (!group || !isGroupMember(group, me)) return;
+      if (!map.has(id)) {
+        map.set(id, {
+          id,
+          peer: group.title || "群聊",
+          isGroup: true,
+          group,
+          inviteId: group.inviteId,
+          inviteTitle: group.title || "群聊",
+          messages: [],
+          updatedAt: 0
+        });
+      }
+      const conv = map.get(id);
+      const at = Number(row.created_at) || 0;
+      conv.messages.push({
+        from: row.sender === me ? "me" : "peer",
+        nick: row.sender || "群友",
+        text: row.text,
+        at,
+        id: row.id
+      });
+      if (at > conv.updatedAt) conv.updatedAt = at;
+      return;
+    }
+
+    // 普通私信：只看跟我有关的
     const isMine = row.sender === me;
     const isTheirs = row.receiver === me;
-    if (!isMine && !isTheirs) return; // 只看跟我有关的
+    if (!isMine && !isTheirs) return;
     const peer = isMine ? row.receiver : row.sender;
-    const id = row.thread_id || makeThreadId(row.sender, row.receiver, row.invite_id);
     if (!map.has(id)) {
       map.set(id, {
         id,
@@ -1542,6 +1902,8 @@ function dmsFromCloud() {
     const at = Number(row.created_at) || 0;
     conv.messages.push({
       from: isMine ? "me" : "peer",
+      // 每条消息都记住真正的发送者昵称，气泡上就能标出是谁发的
+      nick: row.sender || peer,
       text: row.text,
       at,
       id: row.id
@@ -1553,9 +1915,49 @@ function dmsFromCloud() {
 }
 
 function readDms() {
-  const fromCloud = dmsFromCloud();
-  if (fromCloud) return fromCloud;
-  return readLocalDms();
+  const fromCloud = dmsFromCloud() || [];
+  const local = readLocalDms();
+  const me = getProfile().nick;
+  const result = [...fromCloud];
+  const ids = new Set(result.map((entry) => entry.id));
+
+  // 空群（还没人发言）不会出现在消息里，单独补进来，成员才能找到入口
+  if (Array.isArray(cloudGroups)) {
+    cloudGroups.forEach((group) => {
+      if (isGroupMember(group, me) && !ids.has(group.id)) {
+        result.push({
+          id: group.id,
+          peer: group.title || "群聊",
+          isGroup: true,
+          group,
+          inviteId: group.inviteId,
+          inviteTitle: group.title || "群聊",
+          messages: [],
+          updatedAt: group.createdAt || 0
+        });
+        ids.add(group.id);
+      }
+    });
+  }
+
+  // 云端消息还没产生的会话（比如刚点「私信发布人」新建的草稿），
+  // 云端是查不到的。必须把本地草稿补进来，否则 showDmThread 找不到它，
+  // 界面就会停留在上一个会话——看起来像「给新人发消息却打开了旧对话」。
+  local.forEach((entry) => {
+    if (!entry || !entry.id || ids.has(entry.id)) return;
+    // 本地缓存里的群会话：只有现在仍是成员的才补进来，
+    // 否则被移出群的人换昵称后还能从本机缓存看到群。
+    if (entry.isGroup) {
+      const group = Array.isArray(cloudGroups)
+        ? cloudGroups.find((g) => g.id === entry.id)
+        : null;
+      if (!group || !isGroupMember(group, me)) return;
+    }
+    result.push(entry);
+    ids.add(entry.id);
+  });
+
+  return result.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
 }
 
 function saveDms(list) {
@@ -1566,12 +1968,18 @@ function saveDms(list) {
   }
 }
 
-// 拉取云端消息；成功则刷新缓存并重绘当前可见的私信界面
+// 拉取云端消息和群聊；成功则刷新缓存并重绘当前可见的私信界面
 async function refreshMessages() {
   if (!getProfile().nick) return;
-  const { data, error } = await messageApi.list();
+  const [{ data, error }, groupsResult] = await Promise.all([
+    messageApi.list(),
+    groupApi.list()
+  ]);
   if (error) return; // 静默失败，下次轮询再试
   cloudMessages = data;
+  if (!groupsResult.error && Array.isArray(groupsResult.data)) {
+    cloudGroups = groupsResult.data.map(mapGroupRow);
+  }
   saveDms(readDms()); // 同步一份到本地做缓存
 
   // 只重绘已经打开的私信相关界面，不影响列表页
@@ -1662,12 +2070,14 @@ function renderDmList() {
       const row = createElement("button", "dm-convo");
       row.type = "button";
 
-      const avatar = createElement("span", "avatar", String(conversation.peer || "?").slice(0, 1));
+      const avatar = createElement("span", "avatar", conversation.isGroup ? "群" : String(conversation.peer || "?").slice(0, 1));
       const main = createElement("div", "dm-convo-main");
-      main.append(createElement("b", "", conversation.peer || "对方"));
+      const title = createElement("b", "", conversation.peer || "对方");
+      if (conversation.isGroup) title.append(createElement("span", "group-tag", "多人群聊"));
+      main.append(title);
 
       const last = conversation.messages[conversation.messages.length - 1];
-      const preview = last ? `${last.from === "me" ? "我：" : ""}${last.text}` : "还没有消息，说句你好吧";
+      const preview = last ? `${last.nick || (last.from === "me" ? "我" : "")}：${last.text}` : "还没有消息，说句你好吧";
       main.append(createElement("small", "", `${conversation.inviteTitle || "邀约"} · ${preview}`));
 
       row.append(avatar, main, createElement("span", "dm-convo-time", formatStamp(conversation.updatedAt)));
@@ -1680,7 +2090,7 @@ function showDmThread(id) {
   const conversation = readDms().find((entry) => entry.id === id);
   if (!conversation) return;
   dmThreadId = id;
-  dom.dmTitle.textContent = conversation.peer;
+  dom.dmTitle.textContent = conversation.isGroup ? `群聊 · ${conversation.peer}` : conversation.peer;
   dom.msgTabs.hidden = true;
   dom.notifyList.hidden = true;
   dom.dmList.hidden = true;
@@ -1698,15 +2108,22 @@ function renderDmMessages(conversation) {
 
   if (!conversation.messages.length) {
     dom.dmMessages.append(
-      createElement("p", "comment-empty", `跟「${conversation.peer}」打个招呼，问问几点、在哪儿集合。`)
+      createElement("p", "comment-empty", conversation.isGroup
+        ? "群里还没人说话，先打个招呼吧，大家都能看到。"
+        : `跟「${conversation.peer}」打个招呼，问问几点、在哪儿集合。`)
     );
     return;
   }
 
   conversation.messages.forEach((message) => {
-    const bubble = createElement("div", `bubble ${message.from === "me" ? "me" : "peer"}`, message.text);
+    const mine = message.from === "me";
+    // 每条消息外面包一层，昵称放在气泡正上方，多人对话时一眼看清是谁发的
+    const wrap = createElement("div", `dm-msg ${mine ? "me" : "peer"}`);
+    wrap.append(createElement("span", "dm-msg-nick", message.nick || (mine ? "我" : conversation.peer)));
+    const bubble = createElement("div", `bubble ${mine ? "me" : "peer"}`, message.text);
     bubble.append(createElement("time", "", formatStamp(message.at)));
-    dom.dmMessages.append(bubble);
+    wrap.append(bubble);
+    dom.dmMessages.append(wrap);
   });
 
   dom.dmMessages.scrollTop = dom.dmMessages.scrollHeight;
@@ -1793,7 +2210,8 @@ dom.dmForm.addEventListener("submit", async (event) => {
   const payload = {
     thread_id: conversation.id,
     sender: me,
-    receiver: conversation.peer,
+    // 群消息没有单一接收者，receiver 留空；靠 thread_id 归到同一个群
+    receiver: conversation.isGroup ? "" : conversation.peer,
     text,
     invite_id: conversation.inviteId || "",
     invite_title: conversation.inviteTitle || ""
@@ -2111,6 +2529,7 @@ document.addEventListener("keydown", (event) => {
     return;
   }
   if (dom.profileModal && !dom.profileModal.hidden) closeProfile();
+  if (dom.groupModal && !dom.groupModal.hidden) closeGroupModal();
 });
 
 applyProfileToUI();

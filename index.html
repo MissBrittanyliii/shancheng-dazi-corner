@@ -182,22 +182,43 @@
         <p id="detailDesc" class="detail-desc" data-page-node-id="WLZ6vtJMbIuGNmCztN8Go7"></p>
         <div id="joinBox" class="join-box" data-page-node-id="dfzaAWClz22a0G5WNzH5Im"></div>
 
+        <div id="groupBox" class="group-box" data-group-box></div>
+
         <div class="dm-row" data-page-node-id="WYsNF78x9gR4DzO1Pk8xPT">
           <div class="dm-row-text" data-page-node-id="gOAY3jLKwE5xiskH14dIVn">
             <b data-page-node-id="WOgds2ReDx9eXQt5OtBXrq">想单独聊？</b>
-            <small data-page-node-id="FiyuxPZR5DUCl5IElfuki5">消息存云端，对方不用刷新也能收到</small>
+            <small data-page-node-id="FiyuxPZR5DUCl5IElfuki5">消息存云端，用昵称区分身份，请勿冒用他人昵称</small>
           </div>
           <button id="dmToHostBtn" class="primary-btn" type="button" data-page-node-id="wHUgBt0Y0sTvFjF2SIAKPB">私信发布人</button>
         </div>
 
         <div class="comments-block" data-page-node-id="hIIweogzPL42Ixqiw5k2GE">
-          <h3 data-page-node-id="yRBMdHYC3pkGgziarMwU4y">公开留言 <span class="muted-note" data-page-node-id="c51ePuIEdHh7DRpitP1tVF">所有人都看得见</span></h3>
+          <h3 data-page-node-id="yRBMdHYC3pkGgziarMwU4y">公开留言 <span class="muted-note" data-page-node-id="c51ePuIEdHh7DRpitP1tVF">本机演示，别人看不到</span></h3>
           <div id="commentList" class="comment-list" data-page-node-id="VHyBhsneeMXAaSrkWgsRvf"></div>
           <form id="commentForm" class="comment-form" data-page-node-id="MEMtHhexYQnth2tjkEnRXg">
             <input id="commentNick" type="text" maxlength="16" placeholder="昵称" required data-page-node-id="IS8YXj55vmOSHx59zsBBs4">
             <input id="commentText" type="text" maxlength="80" placeholder="说点什么…" required data-page-node-id="PBHrh0h37IxXcC7SJEBYuo">
             <button class="primary-btn" type="submit" data-page-node-id="P2sz5ZXg8wgVyt6GdElssr">发送</button>
           </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 多人群聊：发布人建群 / 管理成员 -->
+  <div id="groupModal" class="modal" hidden data-group-modal>
+    <div class="modal-backdrop" data-close-group></div>
+    <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="groupModalTitle">
+      <div class="modal-header">
+        <h2 id="groupModalTitle">创建群聊</h2>
+        <button id="closeGroupBtn" class="icon-btn" type="button" aria-label="关闭">×</button>
+      </div>
+      <div class="group-modal-body">
+        <p class="group-modal-hint" id="groupModalHint">勾选要把谁拉进群。只有加入这条邀约的人才能被拉进来。</p>
+        <div id="groupMemberList" class="group-member-list"></div>
+        <div class="group-modal-actions">
+          <button id="cancelGroupBtn" class="secondary-btn" type="button">取消</button>
+          <button id="confirmGroupBtn" class="primary-btn" type="button">创建群聊</button>
         </div>
       </div>
     </div>
@@ -229,7 +250,7 @@
       <div id="dmList" class="dm-list" hidden data-page-node-id="sUyvHsSCGdDvTaXXThq9VF"></div>
 
       <div id="dmThread" class="dm-thread" hidden data-page-node-id="edN2XlOHCI6qR03PjyYfEE">
-        <p class="dm-hint" data-page-node-id="vLjiuXhkMVVbnugaQ8nAuf">消息已存到云端，对方不用刷新、约 4 秒内就能收到。用同一个昵称进入即可看到彼此的对话。</p>
+        <p class="dm-hint" data-page-node-id="vLjiuXhkMVVbnugaQ8nAuf">消息已存到云端，对方不用刷新、约 4 秒内就能收到。没有登录，身份靠昵称区分——填了相同的昵称就能看到对应对话，所以请勿使用他人昵称，也别在私信里发真实个人信息。</p>
         <div id="dmMessages" class="dm-messages" data-page-node-id="sPQSDpU7Hc5zz0LTTMyqsP"></div>
         <form id="dmForm" class="dm-form" data-page-node-id="ELQ7Q7nWNpdlgpFmocLFVd">
           <input id="dmInput" type="text" maxlength="200" placeholder="说点什么…" autocomplete="off" required data-page-node-id="jkx1KjnGQXKQIFg0z4KvoT">
