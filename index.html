@@ -6,6 +6,7 @@
   <title>山城·搭子角</title>
   <link rel="stylesheet" href="style.css" data-page-node-id="hnKXT0AZxfegaeGue9qzsQ">
   <script src="cloud-sdk.global.js"></script>
+   <script src="recommend.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body data-page-node-id="xDPoxGqUVmTwLGf9k7CwAc">
@@ -62,7 +63,19 @@
       <div id="schoolFilters" class="chips chips-school" role="group" aria-label="按学校筛选" data-page-node-id="WQ8Kq6xD9VvLKZvg0imTeW"></div>
     </section>
 
-    <div class="section-header list-head" data-page-node-id="eJVbkwSU5SWNFOWMci20D5">
+        <!-- 智能层：为你推荐（普通列表 / 智能推荐列表） -->
+    <section class="recommend-panel" aria-label="为你推荐">
+      <div class="recommend-head">
+        <h2>✨为你推荐</h2>
+        <p id="recommendHint" class="recommend-hint">默认按发布时间倒序，和原来一样。</p>
+      </div>
+      <div id="recommendToggle" class="recommend-toggle" role="group" aria-label="列表模式">
+        <button class="mode-btn active" type="button" data-mode="normal">普通列表</button>
+        <button class="mode-btn" type="button" data-mode="smart">智能推荐列表</button>
+      </div>
+    </section>
+
+<div class="section-header list-head" data-page-node-id="eJVbkwSU5SWNFOWMci20D5">
       <div data-page-node-id="QPtpFKE5uxSGsERXkyTvHr">
         <h2 data-page-node-id="QzOTreXDraWGLp9EgTCY8y">最新邀约</h2>
         <p data-page-node-id="Dr9omcnaY1Y1aILUbbHXqC">看看谁和你刚好有空。帖子保存在云端，换设备也能看到。</p>
