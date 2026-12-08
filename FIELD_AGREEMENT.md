@@ -21,7 +21,7 @@
 | `nickname` | string | 是 | `"山城小面"` | 最长 16 字。只是昵称，**不要填真名、手机号、微信号**。 |
 | `max` | number | 是 | `4` | 人数上限，前端只给 `2 / 3 / 4 / 6` 四个选项，默认 `2`。 |
 | `image` | string | 否 | `"data:image/jpeg;base64,..."` | 配图。当前实现：压缩后以 dataURL 文本存入 `image_data`（约 60–120KB，上限 20 万字符），不是 https URL；对象存储需要登录态且平台不提供公开 URL，暂未接入。没有图时是空字符串 `""`。 |
-| `joined` | string[] | 否（默认 `[]`） | `["黄桷坪"]` | 已加入者的昵称列表。长度不应超过 `max`。 |
+| `joined` | string[] | 否（默认 `[]`） | `["黄桷坪"]` | 已加入者的昵称列表。长度不超过 `max`；加入/退出由 `invitationApi.updateJoined(id, joined)` 更新，数据库触发器只允许修改这一个字段，其他字段的 UPDATE 会被拒（`ONLY_JOINED_MUTABLE`）。 |
 | `comments` | object[] | 否（默认 `[]`） | `[{"nick":"黄桷坪","text":"几点到？"}]` | 公开留言。每项固定 `nick`（string）、`text`（string，最长 80）。 |
 | `createdAt` | number | 是（排序用） | `1765043200000` | Unix 毫秒时间戳。当前由数据库触发器生成，前端不传；列表按它倒序。 |
 
@@ -75,3 +75,37 @@
 
 1. **时间**：数据库用 `timestamptz` 存，但前端表单给的是重庆本地的 `YYYY-MM-DDTHH:mm`。转换时区要按 `Asia/Shanghai`，不要按服务器所在时区。
 2. **图片**：前端上传前已把图压到最长边 1000px、JPEG 质量 0.72。当前实际是把 dataURL 文本存进 `image_data`（上限 20 万字符），**未使用对象存储**；后续接对象存储时改为返回 https URL，只把 URL 放进 `image` 字段。
+
+---
+
+## 5. 私信表 `messages`（已接入云端）
+
+| 字段名 | 类型 | 说明 |
+|---|---|---|
+| `id` | string | 数据库生成 `msg_<md5>` |
+| `thread_id` | string | 会话 id = 双方昵称排序后用 `::` 拼起来，再拼邀约 id，例如 `"小面::阿May::inv_xxx"`，保证收发双方算出同一个值 |
+| `sender` | string | 发送者昵称，1–16 字 |
+| `receiver` | string | 接收者昵称，1–16 字 |
+| `text` | string | 消息正文，1–200 字 |
+| `invite_id` | string | 关联的邀约 id，可为空 |
+| `invite_title` | string | 邀约地点，用于会话列表预览，可为空 |
+| `created_at` | number | Unix 毫秒时间戳，数据库生成，列表按它升序 |
+
+数据层门面 `messageApi.list()` / `messageApi.send(payload)`，错误格式同为 `{ error: { code, message } }`。RLS 只允许 `SELECT` + `INSERT`，前端不能改删消息。
+
+**同步方式**：平台无 WebSocket 服务，采用轮询——页面在前台时每 4 秒拉一次全表，前端按昵称过滤出与自己有关的消息；切回页面时立即拉取。因此对方发消息后最多约 4 秒可见，无需手动刷新。
+
+**身份与隐私**：无登录，身份即昵称（自由文本）。别人填相同昵称可查看对应会话，无法做到「只有你俩看得见」。要真正私密需加登录并给消息行加归属校验（`owner_id = auth.uid()` + RLS）。
+
+---
+
+## 6. 加入 / 退出（已接入云端 + 实时同步）
+
+`invitationApi.updateJoined(id, joined)` 对 `invitations` 执行 `UPDATE joined`，返回完整行，错误格式 `{ error: { code, message } }`。RLS 已开放 `UPDATE`，但触发器 `invitations_guard_join_update_trigger` 强制：
+
+- 除 `joined` 外任何字段变化 → `ONLY_JOINED_MUTABLE`（F12 改标题/描述/时间等全部被拒）
+- 加入人数超过 `max_people` → `JOINED_EXCEEDS_MAX`
+- 昵称空或超 16 字 → `INVALID_JOINED_NICK`；重复昵称 → `DUPLICATE_JOINED`
+- 一次 UPDATE 只能加或减 1 人 → `JOINED_DELTA_INVALID`
+
+因此前端即使被 F12 篡改，也只能合法地加入或退出一人，改不了别人的邀约内容。同步方式与私信相同：前台每 4 秒轮询，加入人数和状态几秒内自动更新，无需刷新。身份仍是昵称，别人填相同昵称可冒名加入/退出，属开放演示取舍。

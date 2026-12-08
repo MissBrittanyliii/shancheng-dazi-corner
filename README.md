@@ -6,7 +6,7 @@
 
 ## 在线预览
 
-https://shancheng-dazi-corner.app.workbuddy.host/?sharecode=43ORANGH6V
+https://shancheng-dazi.app.workbuddy.host/?sharecode=UI6TNVTGK5
 
 ## 文件说明
 
@@ -27,4 +27,15 @@ https://shancheng-dazi-corner.app.workbuddy.host/?sharecode=43ORANGH6V
 
 邀约已接入 WorkBuddy 云数据库（`invitations` 表）：发布后所有人可见，换浏览器、换设备都能看到，刷新不会丢。前端只使用公开配置 `publishableKey`，它不带权限；数据库密钥和服务端凭证不下发到浏览器。
 
-图片压缩后以 dataURL 文本存入数据库（单条约 60–120KB，上限 20 万字符）。对象存储需要登录态且平台不提供公开 URL，因此暂未接入；发布、列表读取由 `app.js` 的 `invitationApi` 门面统一处理，错误格式为 `{ error: { code, message } }`。前端与数据库双层字段校验已开启。公开留言、私信、个人资料仍是本机浏览器演示数据。
+图片压缩后以 dataURL 文本存入数据库（单条约 60–120KB，上限 20 万字符）。对象存储需要登录态且平台不提供公开 URL，因此暂未接入；发布、列表读取由 `app.js` 的 `invitationApi` 门面统一处理，错误格式为 `{ error: { code, message } }`。前端与数据库双层字段校验已开启。公开留言、个人资料仍是本机浏览器演示数据。
+
+### 加入 / 退出（已接入云端 + 实时同步）
+点「我要加入」或「退出」会写入云数据库 `invitations.joined`，由 `invitationApi.updateJoined()` 负责。别人不用刷新：页面前台时每 4 秒轮询一次云端，加入人数和状态几秒内自动更新；切回页面也会立刻拉取。数据库用触发器把 UPDATE 锁死在只能改 `joined` 一个字段——F12 伪造改标题、改描述、加人超上限都会被拒（`ONLY_JOINED_MUTABLE` / `JOINED_EXCEEDS_MAX`）。身份仍用昵称（无登录），别人填相同昵称可冒名加入或退出，这是开放演示的取舍。
+
+### 私信（已接入云端）
+
+私信写入云数据库 `messages` 表，双方都能读到历史消息。`app.js` 的 `messageApi` 负责读写，错误格式同为 `{ error: { code, message } }`。因为没有登录，身份用昵称区分：两人各填自己的昵称，通过「私信发布人」进入对话，`thread_id` 由双方昵称加邀约 id 排序拼成，保证两边算出的会话一致。
+
+对方发来消息不用手动刷新：页面前台时每 4 秒轮询一次云端，切回页面也会立刻拉取。数据库开了 RLS，前端只能读和新增消息，不能修改或删除别人的消息。
+
+注意：没有登录意味着昵称是自由文本，别人可以填同样的昵称来看对应会话；这是开放演示的设计取舍。要真正做到「只有你俩看得见」，需要加登录体系并给消息行加归属校验。

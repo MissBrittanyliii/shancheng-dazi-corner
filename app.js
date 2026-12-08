@@ -79,8 +79,74 @@ const invitationApi = {
     } catch (error) {
       return { data: null, error: toDataError(error) };
     }
+  },
+
+  // 只改 joined 一个字段。数据库有触发器兜底，F12 伪造别的字段也会被拒。
+  async updateJoined(id, joined) {
+    if (!id || !Array.isArray(joined)) {
+      return { data: null, error: { code: "INVALID_INPUT", message: "加入参数不完整" } };
+    }
+    if (!cloud) return { data: null, error: { code: "CLOUD_UNAVAILABLE", message: "云服务脚本未加载，请检查网络" } };
+    try {
+      const { data, error } = await cloud.database
+        .from("invitations")
+        .update({ joined })
+        .eq("id", id)
+        .select();
+      if (error) return { data: null, error: toDataError(error) };
+      if (!data || !data.length) return { data: null, error: { code: "EMPTY_RESULT", message: "没有找到这条邀约" } };
+      return { data: data[0], error: null };
+    } catch (error) {
+      return { data: null, error: toDataError(error) };
+    }
   }
 };
+
+/* ---------- 私信数据层：messages 表 ----------
+   身份用昵称（本应用没有登录）；RLS 只允许读和新增，不能改删。
+   thread_id 由双方昵称排序拼成，保证 A 给 B 发、B 给 A 发算出来是同一个会话。 */
+function makeThreadId(a, b, inviteId) {
+  const pair = [String(a || ""), String(b || "")].sort();
+  return `${pair[0]}::${pair[1]}::${inviteId || ""}`;
+}
+
+const messageApi = {
+  // 拉全部消息，前端按「跟我有关」过滤（demo 规模，全表也就几十条）
+  async list() {
+    if (!cloud) return { data: null, error: { code: "CLOUD_UNAVAILABLE", message: "云服务脚本未加载，请检查网络" } };
+    try {
+      const { data, error } = await cloud.database
+        .from("messages")
+        .select("*")
+        .order("created_at", { ascending: true });
+      if (error) return { data: null, error: toDataError(error) };
+      return { data: data || [], error: null };
+    } catch (error) {
+      return { data: null, error: toDataError(error) };
+    }
+  },
+
+  async send(payload) {
+    if (!payload || !payload.sender || !payload.receiver || !payload.text) {
+      return { data: null, error: { code: "INVALID_INPUT", message: "私信内容不完整" } };
+    }
+    if (!cloud) return { data: null, error: { code: "CLOUD_UNAVAILABLE", message: "云服务脚本未加载，请检查网络" } };
+    try {
+      const { data, error } = await cloud.database
+        .from("messages")
+        .insert(payload)
+        .select();
+      if (error) return { data: null, error: toDataError(error) };
+      if (!data || !data.length) return { data: null, error: { code: "EMPTY_RESULT", message: "服务端没有返回新消息" } };
+      return { data: data[0], error: null };
+    } catch (error) {
+      return { data: null, error: toDataError(error) };
+    }
+  }
+};
+
+// 云端消息缓存（最后拉取到的全量行）
+let cloudMessages = null;
 
 // 云端列表缓存：页面显示、搜索筛选、详情都读这里
 let cloudInvitations = null;
@@ -1099,20 +1165,60 @@ function updateInvitation(id, updater) {
   }
 }
 
+// 用服务端返回的云端行替换本地缓存里的同一条，然后重绘列表和详情。
+function applyJoinedResult(cloudRow) {
+  if (!cloudInvitations) return;
+  const updated = mapCloudRow(cloudRow);
+  cloudInvitations = cloudInvitations.map((item) => (item.id === updated.id ? updated : item));
+  memoryInvitations = cloudInvitations;
+  renderFilters();
+  renderInvitations();
+  updateBadges();
+  if (currentId === updated.id) {
+    renderJoinBox(updated);
+    renderComments(updated);
+  }
+}
+
+// 加入 / 退出都写云端：成功后用服务端返回的 joined 覆盖本地，
+// 其他人靠列表轮询在几秒内同步看到，不用手动刷新。
+async function changeJoin(id, nickname, mode) {
+  const item = readInvitations().find((entry) => entry.id === id);
+  if (!item) return;
+  const inList = item.joined.includes(nickname);
+  if (mode === "join" && inList) {
+    showToast("你已经在这条邀约里了。");
+    return;
+  }
+  if (mode === "join" && item.joined.length >= item.max) {
+    showToast("这条邀约已经满人了。");
+    return;
+  }
+  if (mode === "quit" && !inList) return;
+
+  const nextJoined = mode === "join"
+    ? [...item.joined, nickname]
+    : item.joined.filter((name) => name !== nickname);
+
+  const button = dom.joinBox && dom.joinBox.querySelector("button");
+  if (button) button.disabled = true;
+  const { data, error } = await invitationApi.updateJoined(id, nextJoined);
+  if (button) button.disabled = false;
+
+  if (error) {
+    showToast(`操作失败：${error.code} ${error.message}`);
+    return;
+  }
+  applyJoinedResult(data);
+  showToast(mode === "join" ? "加入成功，别人几秒内就能看到。" : "已退出，别人几秒内就能看到。");
+}
+
 function joinInvitation(id, nickname) {
-  updateInvitation(id, (item) => {
-    if (item.joined.includes(nickname) || item.joined.length >= item.max) return item;
-    return { ...item, joined: [...item.joined, nickname] };
-  });
-  showToast("加入成功，记得留言约时间。");
+  changeJoin(id, nickname, "join");
 }
 
 function quitInvitation(id, nickname) {
-  updateInvitation(id, (item) => ({
-    ...item,
-    joined: item.joined.filter((name) => name !== nickname)
-  }));
-  showToast("已退出这条邀约。");
+  changeJoin(id, nickname, "quit");
 }
 
 /* ---------- 留言（先代替私信） ---------- */
@@ -1350,6 +1456,8 @@ dom.profileForm.addEventListener("submit", (event) => {
   }
   updateBadges();
   closeProfile();
+  // 昵称是私信身份，改了要重新按新昵称过滤消息
+  refreshMessages();
   showToast("资料已保存，发布邀约时会自动填上。");
 });
 
@@ -1357,7 +1465,7 @@ dom.profileForm.addEventListener("submit", (event) => {
 
 let dmThreadId = null;
 
-function readDms() {
+function readLocalDms() {
   try {
     const raw = localStorage.getItem(DM_KEY);
     const list = raw ? JSON.parse(raw) : [];
@@ -1367,12 +1475,77 @@ function readDms() {
   }
 }
 
+// 把云端消息行转成现有会话结构：按 thread_id 分组，每条消息标出「我发的 / 对方发的」
+function dmsFromCloud() {
+  if (!Array.isArray(cloudMessages) || cloudMessages.length === 0) return null;
+  const me = getProfile().nick;
+  if (!me) return null;
+
+  const map = new Map();
+  cloudMessages.forEach((row) => {
+    const isMine = row.sender === me;
+    const isTheirs = row.receiver === me;
+    if (!isMine && !isTheirs) return; // 只看跟我有关的
+    const peer = isMine ? row.receiver : row.sender;
+    const id = row.thread_id || makeThreadId(row.sender, row.receiver, row.invite_id);
+    if (!map.has(id)) {
+      map.set(id, {
+        id,
+        peer,
+        inviteId: row.invite_id || "",
+        inviteTitle: row.invite_title || "邀约",
+        messages: [],
+        updatedAt: 0
+      });
+    }
+    const conv = map.get(id);
+    const at = Number(row.created_at) || 0;
+    conv.messages.push({
+      from: isMine ? "me" : "peer",
+      text: row.text,
+      at,
+      id: row.id
+    });
+    if (at > conv.updatedAt) conv.updatedAt = at;
+  });
+
+  return [...map.values()].sort((a, b) => b.updatedAt - a.updatedAt);
+}
+
+function readDms() {
+  const fromCloud = dmsFromCloud();
+  if (fromCloud) return fromCloud;
+  return readLocalDms();
+}
+
 function saveDms(list) {
   try {
     localStorage.setItem(DM_KEY, JSON.stringify(list));
   } catch (error) {
     showToast("这个浏览器不让保存私信，刷新后会丢。");
   }
+}
+
+// 拉取云端消息；成功则刷新缓存并重绘当前可见的私信界面
+async function refreshMessages() {
+  if (!getProfile().nick) return;
+  const { data, error } = await messageApi.list();
+  if (error) return; // 静默失败，下次轮询再试
+  cloudMessages = data;
+  saveDms(readDms()); // 同步一份到本地做缓存
+
+  // 只重绘已经打开的私信相关界面，不影响列表页
+  if (!dom.dmModal || dom.dmModal.hidden) {
+    updateBadges();
+    return;
+  }
+  if (!dom.dmThread.hidden && dmThreadId) {
+    const conv = readDms().find((entry) => entry.id === dmThreadId);
+    if (conv) renderDmMessages(conv);
+  } else {
+    renderDmList();
+  }
+  updateBadges();
 }
 
 function formatStamp(timestamp) {
@@ -1476,7 +1649,7 @@ function showDmThread(id) {
   renderDmMessages(conversation);
 
   // 进到这个对话，就算把这人的私信都读过了
-  markSeen(conversation.messages.map((message, index) => `dm:${conversation.id}:${index}`));
+  markSeen(conversation.messages.map((message, index) => message.id ? `dm:${message.id}` : `dm:${conversation.id}:${index}`));
   dom.dmInput.focus();
 }
 
@@ -1512,7 +1685,7 @@ function openDmWith(peerName, invite) {
     return;
   }
 
-  const id = `${peerName}::${invite.id}`;
+  const id = makeThreadId(profile.nick, peerName, invite.id);
   const list = readDms();
   if (!list.some((entry) => entry.id === id)) {
     list.push({
@@ -1530,6 +1703,8 @@ function openDmWith(peerName, invite) {
   lockBody();
   renderDmList();
   showDmThread(id);
+  // 打开会话时立刻拉一次云端历史，对方发的消息不刷新也能看到
+  refreshMessages();
 }
 
 function closeDm() {
@@ -1561,22 +1736,43 @@ dom.dmToHostBtn.addEventListener("click", () => {
   openDmWith(item.nickname, { id: item.id, location: item.location });
 });
 
-dom.dmForm.addEventListener("submit", (event) => {
+dom.dmForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   if (!dmThreadId) return;
 
   const text = dom.dmInput.value.trim();
   if (!text) return;
 
-  const list = readDms();
-  const conversation = list.find((entry) => entry.id === dmThreadId);
-  if (!conversation) return;
+  const me = getProfile().nick;
+  const conversation = readDms().find((entry) => entry.id === dmThreadId);
+  if (!me || !conversation) return;
 
-  conversation.messages.push({ from: "me", text, at: Date.now() });
-  conversation.updatedAt = Date.now();
-  saveDms(list);
+  const submitBtn = dom.dmForm.querySelector('button[type="submit"]');
+  if (submitBtn) submitBtn.disabled = true;
+
+  const payload = {
+    thread_id: conversation.id,
+    sender: me,
+    receiver: conversation.peer,
+    text,
+    invite_id: conversation.inviteId || "",
+    invite_title: conversation.inviteTitle || ""
+  };
+  const { data, error } = await messageApi.send(payload);
+
+  if (submitBtn) submitBtn.disabled = false;
+  if (error) {
+    showToast(`发送失败（${error.code}）：${error.message}`);
+    return;
+  }
+
   dom.dmInput.value = "";
-  renderDmMessages(conversation);
+  // 用服务端返回的行更新缓存，立刻显示；随后轮询会填上完整历史
+  if (!Array.isArray(cloudMessages)) cloudMessages = [];
+  cloudMessages.push(data);
+  const fresh = readDms().find((entry) => entry.id === dmThreadId);
+  if (fresh) renderDmMessages(fresh);
+  refreshMessages();
 });
 
 /* ==========================================================
@@ -1652,7 +1848,7 @@ function computeNotifications() {
     conversation.messages.forEach((message, index) => {
       if (message.from !== "peer") return;
       list.push({
-        id: `dm:${conversation.id}:${index}`,
+        id: message.id ? `dm:${message.id}` : `dm:${conversation.id}:${index}`,
         icon: "✉️",
         at: message.at || 0,
         text: `${conversation.peer} 私信你：${message.text}`,
@@ -1686,11 +1882,13 @@ function renderNotifyList() {
       )
     );
 
-    const demo = createElement("button", "secondary-btn", "演示：收到一条新私信");
-    demo.type = "button";
-    demo.style.marginTop = "16px";
-    demo.addEventListener("click", simulateIncomingMessage);
-    empty.append(demo);
+    const refresh = createElement("button", "secondary-btn", "刷新消息");
+    refresh.type = "button";
+    refresh.style.marginTop = "16px";
+    refresh.addEventListener("click", () => {
+      refreshMessages().then(() => renderNotifyList());
+    });
+    empty.append(refresh);
 
     dom.notifyList.append(empty);
     return;
@@ -1776,45 +1974,54 @@ function updateBadges() {
   }
 }
 
-// 纯前端收不到真消息，这个按钮只给课堂演示用：假装「对方」回你一句，
-// 好把红点 / 未读 / 通知列表完整走一遍。接了后端就把这个函数删掉。
-function simulateIncomingMessage() {
-  const me = getProfile().nick;
-  if (!me) {
-    showToast("先填个昵称吧，不然不知道这条消息发给谁。");
-    openProfile();
-    return;
-  }
+/* ---------- 实时同步：轮询 ----------
+   本应用没有 WebSocket 服务，用每 4 秒拉一次云端数据代替：
+   消息 + 邀约（含加入人数）都同步。页面切到后台时跳过，省流量。
+   别人发消息、加入或退出邀约，最多等 4 秒就能看到，不用手动刷新。 */
+let messagePollTimer = null;
 
-  const candidates = readInvitations().filter((item) => item.nickname && item.nickname !== me);
-  const target = candidates[0] || { id: "demo-1", location: "沙坪坝区 · 三峡广场", nickname: "山城小面" };
+// 拉云端邀约列表，更新缓存并重绘；详情页只刷新加入区和人数，
+// 且避开用户正在输入昵称或按钮提交中的情况，不打断打字。
+async function refreshInvitationsFromCloud() {
+  if (!cloud) return;
+  const { data, error } = await invitationApi.list();
+  if (error) return; // 静默失败，下次轮询再试
+  cloudInvitations = data.map(mapCloudRow);
+  memoryInvitations = cloudInvitations;
+  saveInvitations(cloudInvitations);
 
-  const id = `${target.nickname}::${target.id}`;
-  const list = readDms();
-  let conversation = list.find((entry) => entry.id === id);
-  if (!conversation) {
-    conversation = {
-      id,
-      peer: target.nickname,
-      inviteId: target.id,
-      inviteTitle: target.location,
-      messages: [],
-      updatedAt: Date.now()
-    };
-    list.push(conversation);
-  }
-
-  conversation.messages.push({
-    from: "peer",
-    text: "在的！周六六点半三峡广场地铁站 A 口，可以吗？",
-    at: Date.now()
-  });
-  conversation.updatedAt = Date.now();
-  saveDms(list);
-
-  renderNotifyList();
+  renderFilters();
+  renderInvitations();
   updateBadges();
-  showToast("演示：收到一条新私信，看右上角红点。");
+
+  if (dom.detailModal && !dom.detailModal.hidden && currentId) {
+    const live = cloudInvitations.find((item) => item.id === currentId);
+    if (!live) return;
+    const busy = dom.joinBox.querySelector("input") || dom.joinBox.querySelector("button:disabled");
+    if (!busy) renderJoinBox(live);
+    dom.detailInfo.querySelectorAll(".detail-cell").forEach((cell) => {
+      const label = cell.querySelector("b");
+      if (label && label.textContent === "人数") {
+        const span = cell.querySelector("span");
+        if (span) span.textContent = `${live.joined.length} / ${live.max} 人`;
+      }
+    });
+  }
+}
+
+function pollOnce() {
+  if (document.hidden) return;
+  refreshMessages();
+  refreshInvitationsFromCloud();
+}
+
+function startMessagePolling() {
+  if (messagePollTimer) return;
+  messagePollTimer = window.setInterval(pollOnce, 4000);
+  // 切回页面时立刻拉一次
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) pollOnce();
+  });
 }
 
 /* ---------- 手机底部导航 ---------- */
@@ -1868,3 +2075,8 @@ document.addEventListener("keydown", (event) => {
 
 applyProfileToUI();
 updateBadges();
+// 有昵称才拉私信（不知道我是谁就过滤不出跟我有关的消息）
+if (getProfile().nick) {
+  refreshMessages();
+}
+startMessagePolling();

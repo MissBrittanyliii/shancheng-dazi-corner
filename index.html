@@ -1,212 +1,189 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<html lang="zh-CN" data-page-node-id="y84UT4HGlks3mk75SABJ3X">
+<head data-page-node-id="AcmdCb4OqsAXiaqGLxVlWj">
+  <meta charset="UTF-8" data-page-node-id="Kgp0rl51naUj3qJOPMvBQF">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" data-page-node-id="h8QDP3yXbzSZv2rtWBpOGC">
   <title>山城·搭子角</title>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css" data-page-node-id="hnKXT0AZxfegaeGue9qzsQ">
   <script src="cloud-sdk.global.js"></script>
   <script src="app.js" defer></script>
 </head>
-<body>
+<body data-page-node-id="xDPoxGqUVmTwLGf9k7CwAc">
   <!-- 背景小图案：白天是太阳和小红花，晚上是月亮、星星和云朵 -->
-  <div class="sky" aria-hidden="true">
-    <div class="sky-day">
-      <div class="sun"></div>
-      <div class="cloud cloud-day-1"></div>
-      <div class="cloud cloud-day-2"></div>
-      <div class="flower flower-1"><i></i><i></i><i></i><i></i><i></i></div>
-      <div class="flower flower-2"><i></i><i></i><i></i><i></i><i></i></div>
-      <div class="flower flower-3"><i></i><i></i><i></i><i></i><i></i></div>
+  <div class="sky" aria-hidden="true" data-page-node-id="EB5iScLWaXWEq7w3EUpf1W">
+    <div class="sky-day" data-page-node-id="uyM7wd3iSFAtanFaD19VnU">
+      <div class="sun" data-page-node-id="0FZjkB5MQOJGhubXreLYWT"></div>
+      <div class="cloud cloud-day-1" data-page-node-id="F6khGmIZf33sySPZLCOcKB"></div>
+      <div class="cloud cloud-day-2" data-page-node-id="ZrjAn5VxFuPE5CtbKjCNtr"></div>
+      <div class="flower flower-1" data-page-node-id="8pGJCkaYUHIYTmEpbAHHPC"><i data-page-node-id="4qBv7csviAMnPICJ0BlC2Q"></i><i data-page-node-id="DLBLYyziM1q314bLMsU7OE"></i><i data-page-node-id="DpLpwYJUhz1xd0yKKIzXrY"></i><i data-page-node-id="wqmcxWG0Jt5ByKNqfBrLcL"></i><i data-page-node-id="SbFVr69ptPZdc9Xwx2DbFW"></i></div>
+      <div class="flower flower-2" data-page-node-id="GhKiGfNDRgeteIzxYN08P4"><i data-page-node-id="m7wZUrCecMsZyURxryTNS8"></i><i data-page-node-id="PFP37UGchRMUIzlzmeQaJK"></i><i data-page-node-id="PtUG4W8WHxUl99zwTWWW3z"></i><i data-page-node-id="A9LiNREj5mxXmuxlsaf0qG"></i><i data-page-node-id="IMp6Nohd9yqjGx1kQN6QGR"></i></div>
+      <div class="flower flower-3" data-page-node-id="VIUrFGgfB3ZXEbgI9ibgdE"><i data-page-node-id="8J939RqlKUDEqQwYe4ZK7j"></i><i data-page-node-id="BdAeYTdYWRCQp7slMAQ6u2"></i><i data-page-node-id="RwEq8HyRUBI0pJvZIfN6I6"></i><i data-page-node-id="Mo5AMfaBBKwC0pEt154xTC"></i><i data-page-node-id="w9T7ZwfMb4VErEYZsuNNF3"></i></div>
     </div>
-    <div class="sky-night">
-      <div class="moon"></div>
-      <div class="star star-1"></div>
-      <div class="star star-2"></div>
-      <div class="star star-3"></div>
-      <div class="star star-4"></div>
-      <div class="star star-5"></div>
-      <div class="star star-6"></div>
-      <div class="cloud cloud-night-1"></div>
-      <div class="cloud cloud-night-2"></div>
+    <div class="sky-night" data-page-node-id="hG1COqyTk8dj5DD8erN1uA">
+      <div class="moon" data-page-node-id="6VQZlsTmx44JJmRXmhmvH9"></div>
+      <div class="star star-1" data-page-node-id="2yWtwR0dlFHqnqCfIARdnz"></div>
+      <div class="star star-2" data-page-node-id="MBRoEb2iYaCY32VJsFBsXQ"></div>
+      <div class="star star-3" data-page-node-id="YBqJR3dDBDk2G41jppPuRi"></div>
+      <div class="star star-4" data-page-node-id="pInnwi42SQNFUDzmrxLa6e"></div>
+      <div class="star star-5" data-page-node-id="Eus81o758fn0peO9hQIpOB"></div>
+      <div class="star star-6" data-page-node-id="FrK3tH0EjgBNG7E04FUc3A"></div>
+      <div class="cloud cloud-night-1" data-page-node-id="JZNtolsPlbefrATzDYXl8u"></div>
+      <div class="cloud cloud-night-2" data-page-node-id="8COPLBgFoM4SEEK891ZIhQ"></div>
     </div>
   </div>
 
-  <header class="topbar">
-    <div class="topbar-inner">
-      <div>
-        <h1>山城·搭子角</h1>
-        <p class="subtitle">重庆大学生结伴 · 约饭 · 约展 · 约出行</p>
+  <header class="topbar" data-page-node-id="2X9uusttftBVI9YcWsORvO">
+    <div class="topbar-inner" data-page-node-id="j9Tnu20bhcnAcEtEF1hyDA">
+      <div data-page-node-id="U74XN7zKPTHKilWB1a9xEE">
+        <h1 data-page-node-id="HFFZF7QHSmBOSjECXhVNN2">山城·搭子角</h1>
+        <p class="subtitle" data-page-node-id="WDyzFw9Eb72Uzabc6KzMY5">重庆大学生结伴 · 约饭 · 约展 · 约出行</p>
       </div>
-      <div class="header-actions">
-        <button id="themeToggle" class="theme-toggle" type="button" aria-label="切换白天或夜晚">夜晚</button>
-        <button id="dmBtn" class="mini-btn" type="button">
-          消息<span id="dmDot" class="badge-dot" hidden>0</span>
+      <div class="header-actions" data-page-node-id="PjNIHdBmFcJ0CKkM1Hm2Iu">
+        <button id="themeToggle" class="theme-toggle" type="button" aria-label="切换白天或夜晚" data-page-node-id="Zonr82oeR87MH7H8tjPGfH">夜晚</button>
+        <button id="dmBtn" class="mini-btn" type="button" data-page-node-id="kIR376uxviBy8ndj3lCRdG">
+          消息<span id="dmDot" class="badge-dot" hidden data-page-node-id="8EyHxDO6BokjOlyktxDBmD">0</span>
         </button>
-        <button id="profileBtn" class="mini-btn me-btn" type="button">
-          <span id="meAvatar" class="avatar avatar-sm">🙂</span>
-          <span id="meName">我的</span>
+        <button id="profileBtn" class="mini-btn me-btn" type="button" data-page-node-id="If38YaAx1T3tJAF4cDxeC8">
+          <span id="meAvatar" class="avatar avatar-sm" data-page-node-id="iKd0bFYFLJkkFbGHChdh9K">🙂</span>
+          <span id="meName" data-page-node-id="HnjEnxNzvEHG7Luz5sMHof">我的</span>
         </button>
-        <button id="openFormBtn" class="primary-btn" type="button">发布邀约</button>
+        <button id="openFormBtn" class="primary-btn" type="button" data-page-node-id="WwCHBuEBDLxrMxHWTnDjFm">发布邀约</button>
       </div>
     </div>
   </header>
 
-  <main class="page">
-    <!-- 数据层待办：只补充内容，不改动原有结构与样式 -->
-    <details class="datatodo-panel" open>
-      <summary class="datatodo-summary">
-        <span class="datatodo-title">我的数据层待办</span>
-        <span class="datatodo-count">8 项完成 · 1 项受平台限制</span>
-        <span class="datatodo-hint">点标题可收起</span>
-      </summary>
-      <div class="datatodo-body">
-        <div class="datatodo-grid">
-          <label class="datatodo-item"><input type="checkbox" checked><span class="datatodo-no">01</span><span><b>定技术栈 + 建表</b><small>建 invitations 表；id / createdAt 服务端生成；time 用 timestamptz 按 Asia/Shanghai 解析</small></span></label>
-          <label class="datatodo-item"><input type="checkbox" checked><span class="datatodo-no">02</span><span><b>列表读取 API</b><small>invitationApi.list() 从云端 select，按 created_at 倒序，返回统一 { data, error }</small></span></label>
-          <label class="datatodo-item"><input type="checkbox" checked><span class="datatodo-no">03</span><span><b>发布写入 API</b><small>invitationApi.create() 对云端 insert 并返回完整对象，写入前先做字段校验</small></span></label>
-          <label class="datatodo-item"><input type="checkbox"><span class="datatodo-no">04</span><span><b>图片对象存储（受平台限制）</b><small>存储要求登录且无公开 URL；当前仍压缩后以 dataURL 入库，返回不了 https 图片地址</small></span></label>
-          <label class="datatodo-item"><input type="checkbox" checked><span class="datatodo-no">05</span><span><b>字段校验（已完成）</b><small>前端 API 门面 + 数据库 CHECK / 触发器双层校验：类型、学校、长度、标签、图片格式、joined、comments</small></span></label>
-          <label class="datatodo-item"><input type="checkbox" checked><span class="datatodo-no">06</span><span><b>统一错误格式（已完成）</b><small>数据层统一 { error: { code, message } }；SDK 直连无 HTTP 状态码，用业务 code 代替</small></span></label>
-          <label class="datatodo-item"><input type="checkbox" checked><span class="datatodo-no">07</span><span><b>前端联调（改两处）</b><small>loadInvitations() 与表单提交改走 invitationApi；错误码在列表和弹窗里显示</small></span></label>
-          <label class="datatodo-item"><input type="checkbox" checked><span class="datatodo-no">08</span><span><b>验收（已实测）</b><small>重试、非法输入拦截、合法写入、置顶、刷新保留、跨设备可见、筛选排序均通过；图片 URL 一项未达</small></span></label>
-          <label class="datatodo-item"><input type="checkbox" checked><span class="datatodo-no">09</span><span><b>密钥与权限（已完成）</b><small>RLS + 只读/只增权限；前端仅公开 publishableKey；无服务端密钥需保管</small></span></label>
-        </div>
-        <p class="datatodo-foot">后续再做：加入 / 留言写入接口 · 个人资料 / 私信 / 通知持久化 · 用户身份与鉴权</p>
-      </div>
-    </details>
-
-    <section class="toolbar" aria-label="搜索和筛选">
-      <label class="search-field">
-        <span class="search-icon" aria-hidden="true">⌕</span>
-        <input id="searchInput" type="search" placeholder="搜地点、想吃的东西、昵称，比如「火锅」「沙坪坝」" autocomplete="off">
+  <main class="page" data-page-node-id="u4J40n4HDNxJi3SGCVvCeP">
+    <section class="toolbar" aria-label="搜索和筛选" data-page-node-id="5Gndpu8XxQHqc0i6RQ48Yl">
+      <label class="search-field" data-page-node-id="NOsNMQZQG5dCeazvZpXMsu">
+        <span class="search-icon" aria-hidden="true" data-page-node-id="5S4qVNNSFSEj4iMvVkchJH">⌕</span>
+        <input id="searchInput" type="search" placeholder="搜地点、想吃的东西、昵称，比如「火锅」「沙坪坝」" autocomplete="off" data-page-node-id="Y9xBfvw3ni2s0Gmq5bPTce">
       </label>
-      <div id="typeFilters" class="chips" role="group" aria-label="按类型筛选"></div>
-      <div id="schoolFilters" class="chips chips-school" role="group" aria-label="按学校筛选"></div>
+      <div id="typeFilters" class="chips" role="group" aria-label="按类型筛选" data-page-node-id="NRsqXTVJM6UEWElfAE7ntx"></div>
+      <div id="schoolFilters" class="chips chips-school" role="group" aria-label="按学校筛选" data-page-node-id="WQ8Kq6xD9VvLKZvg0imTeW"></div>
     </section>
 
-    <div class="section-header list-head">
-      <div>
-        <h2>最新邀约</h2>
-        <p>看看谁和你刚好有空。帖子保存在云端，换设备也能看到。</p>
+    <div class="section-header list-head" data-page-node-id="eJVbkwSU5SWNFOWMci20D5">
+      <div data-page-node-id="QPtpFKE5uxSGsERXkyTvHr">
+        <h2 data-page-node-id="QzOTreXDraWGLp9EgTCY8y">最新邀约</h2>
+        <p data-page-node-id="Dr9omcnaY1Y1aILUbbHXqC">看看谁和你刚好有空。帖子保存在云端，换设备也能看到。</p>
       </div>
-      <div class="sort-group" role="group" aria-label="排序方式">
-        <button class="sort-btn active" type="button" data-sort="new">最新发布</button>
-        <button class="sort-btn" type="button" data-sort="soon">即将开始</button>
+      <div class="sort-group" role="group" aria-label="排序方式" data-page-node-id="RcuhKpgCklu6fmcahKlcgD">
+        <button class="sort-btn active" type="button" data-sort="new" data-page-node-id="TxHFo0kceD8ErKlp6MdwVL">最新发布</button>
+        <button class="sort-btn" type="button" data-sort="soon" data-page-node-id="TZYKsG5KclMVQWFK91hrIW">即将开始</button>
       </div>
     </div>
-    <div id="invitationList" class="card-list" aria-live="polite"></div>
+    <div id="invitationList" class="card-list" aria-live="polite" data-page-node-id="lftJlegpP1u0YsHZmM6pfQ"></div>
   </main>
 
-  <div id="modal" class="modal" hidden>
-    <div class="modal-backdrop"></div>
-    <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="formTitle">
-      <div class="modal-header">
-        <h2 id="formTitle">发布邀约</h2>
-        <button id="closeFormBtn" class="icon-btn" type="button" aria-label="关闭">×</button>
+  <div id="modal" class="modal" hidden data-page-node-id="bH85ve9h6UFFOvrSPS1fkH">
+    <div class="modal-backdrop" data-page-node-id="MQVyn5m1n6y792J3oiVUNl"></div>
+    <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="formTitle" data-page-node-id="e9bU8O2g6t9K8yG2ZHvHBo">
+      <div class="modal-header" data-page-node-id="feb7gcix14wovWh5RFUCee">
+        <h2 id="formTitle" data-page-node-id="NGIjgRAanepLtbLbPtXOy8">发布邀约</h2>
+        <button id="closeFormBtn" class="icon-btn" type="button" aria-label="关闭" data-page-node-id="TZilq0ZSuB9pjXGOCOGgUS">×</button>
       </div>
 
-      <form id="inviteForm" class="form-grid">
-        <label for="type">类型</label>
-        <select id="type" name="type" required>
-          <option value="" selected disabled>请选择类型</option>
-          <option value="吃饭">吃饭</option>
-          <option value="出行">出行</option>
-          <option value="看展">看展</option>
+      <form id="inviteForm" class="form-grid" data-page-node-id="dDAYUABJFfahDd6oFeGQYZ">
+        <label for="type" data-page-node-id="XmNSRQFQnKAdPJ7M0OEIWS">类型</label>
+        <select id="type" name="type" required data-page-node-id="vVtyXpsHJCtnHno9CB3q32">
+          <option value="" selected disabled data-page-node-id="DPtjaNxDxv6WoeXAh6VSCz">请选择类型</option>
+          <option value="吃饭" data-page-node-id="XDFD3rQFZE0vEXhB3ior8N">吃饭</option>
+          <option value="出行" data-page-node-id="498BUbybrbS2l9RvVxyaCk">出行</option>
+          <option value="看展" data-page-node-id="2xGZUZDWQ8pIduNfoLWpbP">看展</option>
         </select>
 
-        <label for="school">学校</label>
-        <select id="school" name="school">
-          <option value="重庆大学">重庆大学</option>
-          <option value="西南大学">西南大学</option>
-          <option value="重庆邮电大学">重庆邮电大学</option>
-          <option value="四川美术学院">四川美术学院</option>
-          <option value="重庆师范大学">重庆师范大学</option>
-          <option value="重庆医科大学">重庆医科大学</option>
-          <option value="重庆交通大学">重庆交通大学</option>
-          <option value="重庆移通学院">重庆移通学院</option>
-          <option value="其他">其他 / 不想说</option>
+        <label for="school" data-page-node-id="iIK4hECIyYSWyze8Y3gk9i">学校</label>
+        <select id="school" name="school" data-page-node-id="CnFHXlvrYSodhxyoaCBqPb">
+          <option value="重庆大学" data-page-node-id="Xt4IDNV1NVEz6UgIAPFMxr">重庆大学</option>
+          <option value="西南大学" data-page-node-id="JD8GYu1pVgKYZYtGnBhrYz">西南大学</option>
+          <option value="重庆邮电大学" data-page-node-id="wh7Jl7rmBIfQaZbiXc1h8z">重庆邮电大学</option>
+          <option value="四川美术学院" data-page-node-id="YpT78cF2ick6Jw0hoo5OHK">四川美术学院</option>
+          <option value="重庆师范大学" data-page-node-id="GPi538ikBP7A3ZC3RrlZvQ">重庆师范大学</option>
+          <option value="重庆医科大学" data-page-node-id="uFlR49RQKs6Uc161VKdQn1">重庆医科大学</option>
+          <option value="重庆交通大学" data-page-node-id="qbVwIBKdcLhgToVVGukVNw">重庆交通大学</option>
+          <option value="重庆移通学院" data-page-node-id="tKzhV9zGwQCktIaLNBhbFc">重庆移通学院</option>
+          <option value="其他" data-page-node-id="LP5wfOG9CCFMQioefLBUIt">其他 / 不想说</option>
         </select>
 
-        <label for="location">地点</label>
-        <input id="location" name="location" type="text" maxlength="40" placeholder="例如：沙坪坝区三峡广场" required>
+        <label for="location" data-page-node-id="19Rz3PEMwUDXjhu7DoELKF">地点</label>
+        <input id="location" name="location" type="text" maxlength="40" placeholder="例如：沙坪坝区三峡广场" required data-page-node-id="a2kWyP3pHCwJRDRJH7pc7G">
 
-        <label for="time">时间</label>
-        <input id="time" name="time" type="datetime-local" required>
+        <label for="time" data-page-node-id="NlhZruLE8EibgyT4CWqxHb">时间</label>
+        <input id="time" name="time" type="datetime-local" required data-page-node-id="xHSxLWwKApoSNp96FG7YPB">
 
-        <label for="tags">标签</label>
-        <input id="tags" name="tags" type="text" maxlength="60" placeholder="用逗号分隔，例如：AA制,周末,火锅" required>
+        <label for="tags" data-page-node-id="4mP2ylM6y9pvZY0uuOspCW">标签</label>
+        <input id="tags" name="tags" type="text" maxlength="60" placeholder="用逗号分隔，例如：AA制,周末,火锅" required data-page-node-id="lgIk2jdgWwrV8OChuolWiG">
 
-        <label for="description">一句话描述</label>
+        <label for="description" data-page-node-id="hcsWFc8FonF1ubIXcw4PMV">一句话描述</label>
         <textarea id="description" name="description" maxlength="80" placeholder="一句话说清想做什么" required></textarea>
 
-        <label for="nickname">昵称</label>
-        <input id="nickname" name="nickname" type="text" maxlength="16" placeholder="例如：山城小面" required>
+        <label for="nickname" data-page-node-id="TyN4tgp4ZpqlGPYkKtwoiR">昵称</label>
+        <input id="nickname" name="nickname" type="text" maxlength="16" placeholder="例如：山城小面" required data-page-node-id="Lts9EkPytzWeZ3LARHGSNU">
 
-        <label for="maxPeople">最多几人</label>
-        <select id="maxPeople" name="maxPeople">
-          <option value="2" selected>2 人（一对一）</option>
-          <option value="3">3 人</option>
-          <option value="4">4 人</option>
-          <option value="6">6 人</option>
+        <label for="maxPeople" data-page-node-id="7EA7V4d12Y1Ap0w6N2eg9X">最多几人</label>
+        <select id="maxPeople" name="maxPeople" data-page-node-id="T5EEwc5HBlDQtaQdxTp8RP">
+          <option value="2" selected data-page-node-id="oiH2gmeewpmsBu3qsyMJWB">2 人（一对一）</option>
+          <option value="3" data-page-node-id="ECvdwHVeLNJWQrYdXGOcw9">3 人</option>
+          <option value="4" data-page-node-id="ObyI66OOh6XD57zNCBt685">4 人</option>
+          <option value="6" data-page-node-id="nYIlI4rNiFsDFRgd70XsTb">6 人</option>
         </select>
 
-        <label for="photoInput">加张图（可选）</label>
-        <div class="photo-picker">
-          <input id="photoInput" type="file" accept="image/*" hidden>
-          <button id="photoPickBtn" class="photo-pick" type="button">
-            <span class="photo-plus">＋</span>
-            <span>饭照 / 展票</span>
+        <label for="photoInput" data-page-node-id="jdE1E56DbE6Gy99qayunF4">加张图（可选）</label>
+        <div class="photo-picker" data-page-node-id="KVlQj9CZ0UN5Z6IFt0M1Bz">
+          <input id="photoInput" type="file" accept="image/*" hidden data-page-node-id="3t7dhSaTEBcBOcvYzWWRvl">
+          <button id="photoPickBtn" class="photo-pick" type="button" data-page-node-id="NaKNNEj19GuPzCXqlzFXpJ">
+            <span class="photo-plus" data-page-node-id="Je8Z2VrhABb0AhKBUc9715">＋</span>
+            <span data-page-node-id="BF1GTTQ17zDaT77EiBC1C3">饭照 / 展票</span>
           </button>
-          <div id="photoPreview" class="photo-preview" hidden>
-            <img id="photoPreviewImg" alt="已选择的图片预览">
-            <button id="photoClearBtn" class="photo-clear" type="button" aria-label="删掉这张图">×</button>
+          <div id="photoPreview" class="photo-preview" hidden data-page-node-id="PdzUp01cDl124OzYHxPv8q">
+            <img id="photoPreviewImg" alt="已选择的图片预览" data-page-node-id="EorTVHHiYKjPoCbNnhy6wD">
+            <button id="photoClearBtn" class="photo-clear" type="button" aria-label="删掉这张图" data-page-node-id="uQwq5rWcWHJlkz3D3ylGRG">×</button>
           </div>
-          <p class="photo-hint">会压缩后存到云端，一张大概 100KB 左右</p>
+          <p class="photo-hint" data-page-node-id="7J36DtKb91VnsZsTn3aAUY">会压缩后存到云端，一张大概 100KB 左右</p>
         </div>
 
-        <div class="form-actions">
-          <button id="cancelFormBtn" class="secondary-btn" type="button">取消</button>
-          <button class="primary-btn" type="submit">保存</button>
+        <div class="form-actions" data-page-node-id="HGD58poPOXYcX0v1aMCUyi">
+          <button id="cancelFormBtn" class="secondary-btn" type="button" data-page-node-id="AmlT5cLZb5btWldnHzRXKr">取消</button>
+          <button class="primary-btn" type="submit" data-page-node-id="mo2jyzY7VydCsi2BjG7DDG">保存</button>
         </div>
       </form>
     </div>
   </div>
 
-  <div id="detailModal" class="modal" hidden>
-    <div class="modal-backdrop" data-close-detail></div>
-    <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="detailTitle">
-      <div class="modal-header">
-        <div class="detail-head">
-          <span id="detailBadge" class="type-badge type-food">吃饭</span>
-          <h2 id="detailTitle">邀约详情</h2>
+  <div id="detailModal" class="modal" hidden data-page-node-id="9FLQE0R1DKGFkfGWonZ9BX">
+    <div class="modal-backdrop" data-close-detail data-page-node-id="hExFjIUOy8rfvSDztFI9PI"></div>
+    <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="detailTitle" data-page-node-id="DXK4JO9RXFIj68brfMw4Gg">
+      <div class="modal-header" data-page-node-id="FxAwdvJH5uwHC3bBfLUWLl">
+        <div class="detail-head" data-page-node-id="nZ0kZeGU0qxbmFFq7iNAcZ">
+          <span id="detailBadge" class="type-badge type-food" data-page-node-id="dJRZbTi9hlVTaQxAbmVtlG">吃饭</span>
+          <h2 id="detailTitle" data-page-node-id="iEoitThpcnkOzGeyqZSSWk">邀约详情</h2>
         </div>
-        <button id="closeDetailBtn" class="icon-btn" type="button" aria-label="关闭">×</button>
+        <button id="closeDetailBtn" class="icon-btn" type="button" aria-label="关闭" data-page-node-id="GHXjJB51G2yEXz3neRf5ZF">×</button>
       </div>
 
-      <div class="detail-body">
-        <div id="detailPhoto" class="detail-photo" hidden>
-          <img id="detailPhotoImg" alt="邀约配图">
+      <div class="detail-body" data-page-node-id="jpMH624GxPpUWtKLd3Ez1R">
+        <div id="detailPhoto" class="detail-photo" hidden data-page-node-id="EVJDEIoAke5LfEpruxwIEU">
+          <img id="detailPhotoImg" alt="邀约配图" data-page-node-id="iAopQUSyWl9w6dTej0uy10">
         </div>
-        <div id="detailInfo" class="detail-grid"></div>
-        <p id="detailDesc" class="detail-desc"></p>
-        <div id="joinBox" class="join-box"></div>
+        <div id="detailInfo" class="detail-grid" data-page-node-id="qDXZUUdCiPwFHLwtkKSSuZ"></div>
+        <p id="detailDesc" class="detail-desc" data-page-node-id="WLZ6vtJMbIuGNmCztN8Go7"></p>
+        <div id="joinBox" class="join-box" data-page-node-id="dfzaAWClz22a0G5WNzH5Im"></div>
 
-        <div class="dm-row">
-          <div class="dm-row-text">
-            <b>想单独聊？</b>
-            <small>私信只有你俩看得见</small>
+        <div class="dm-row" data-page-node-id="WYsNF78x9gR4DzO1Pk8xPT">
+          <div class="dm-row-text" data-page-node-id="gOAY3jLKwE5xiskH14dIVn">
+            <b data-page-node-id="WOgds2ReDx9eXQt5OtBXrq">想单独聊？</b>
+            <small data-page-node-id="FiyuxPZR5DUCl5IElfuki5">消息存云端，对方不用刷新也能收到</small>
           </div>
-          <button id="dmToHostBtn" class="primary-btn" type="button">私信发布人</button>
+          <button id="dmToHostBtn" class="primary-btn" type="button" data-page-node-id="wHUgBt0Y0sTvFjF2SIAKPB">私信发布人</button>
         </div>
 
-        <div class="comments-block">
-          <h3>公开留言 <span class="muted-note">所有人都看得见</span></h3>
-          <div id="commentList" class="comment-list"></div>
-          <form id="commentForm" class="comment-form">
-            <input id="commentNick" type="text" maxlength="16" placeholder="昵称" required>
-            <input id="commentText" type="text" maxlength="80" placeholder="说点什么…" required>
-            <button class="primary-btn" type="submit">发送</button>
+        <div class="comments-block" data-page-node-id="hIIweogzPL42Ixqiw5k2GE">
+          <h3 data-page-node-id="yRBMdHYC3pkGgziarMwU4y">公开留言 <span class="muted-note" data-page-node-id="c51ePuIEdHh7DRpitP1tVF">所有人都看得见</span></h3>
+          <div id="commentList" class="comment-list" data-page-node-id="VHyBhsneeMXAaSrkWgsRvf"></div>
+          <form id="commentForm" class="comment-form" data-page-node-id="MEMtHhexYQnth2tjkEnRXg">
+            <input id="commentNick" type="text" maxlength="16" placeholder="昵称" required data-page-node-id="IS8YXj55vmOSHx59zsBBs4">
+            <input id="commentText" type="text" maxlength="80" placeholder="说点什么…" required data-page-node-id="PBHrh0h37IxXcC7SJEBYuo">
+            <button class="primary-btn" type="submit" data-page-node-id="P2sz5ZXg8wgVyt6GdElssr">发送</button>
           </form>
         </div>
       </div>
@@ -214,95 +191,95 @@
   </div>
 
   <!-- 私信：列表 ↔ 聊天 两种状态共用一个弹窗 -->
-  <div id="dmModal" class="modal" hidden>
-    <div class="modal-backdrop" data-close-dm></div>
-    <div class="modal-panel dm-panel" role="dialog" aria-modal="true" aria-labelledby="dmTitle">
-      <div class="modal-header">
-        <div class="dm-head">
-          <button id="dmBackBtn" class="icon-btn dm-back" type="button" aria-label="返回消息列表" hidden>‹</button>
-          <h2 id="dmTitle">消息</h2>
+  <div id="dmModal" class="modal" hidden data-page-node-id="KRJrg8HIpnmY7oJHYCzCJN">
+    <div class="modal-backdrop" data-close-dm data-page-node-id="KFeryhfvG278BsPldBOTp1"></div>
+    <div class="modal-panel dm-panel" role="dialog" aria-modal="true" aria-labelledby="dmTitle" data-page-node-id="af6cTS4H9TRbUtrs0mGOFc">
+      <div class="modal-header" data-page-node-id="8mk7svX5Gc4mFTOoP1q1t6">
+        <div class="dm-head" data-page-node-id="tnuTTGHTzNxzmX94fOkU6O">
+          <button id="dmBackBtn" class="icon-btn dm-back" type="button" aria-label="返回消息列表" hidden data-page-node-id="5CADB3s6tvjWmGSaxM0SIU">‹</button>
+          <h2 id="dmTitle" data-page-node-id="hx9cF7AZPhVMoMsVnCDQxF">消息</h2>
         </div>
-        <button id="closeDmBtn" class="icon-btn" type="button" aria-label="关闭">×</button>
+        <button id="closeDmBtn" class="icon-btn" type="button" aria-label="关闭" data-page-node-id="pPwvXQG5zaHRxOb2Krl7x3">×</button>
       </div>
 
-      <div id="msgTabs" class="msg-tabs" role="tablist" aria-label="消息分类">
-        <button class="msg-tab active" type="button" data-tab="notify">
-          通知<span id="notifyCount" class="tab-count" hidden>0</span>
+      <div id="msgTabs" class="msg-tabs" role="tablist" aria-label="消息分类" data-page-node-id="KRdFdRrENdxJVH3tiRYQEW">
+        <button class="msg-tab active" type="button" data-tab="notify" data-page-node-id="zbRqg87Ctf9Sn9F3Ow44Oo">
+          通知<span id="notifyCount" class="tab-count" hidden data-page-node-id="5tIsTVUDhxnD1Pl9CEejw6">0</span>
         </button>
-        <button class="msg-tab" type="button" data-tab="dm">
-          私信<span id="dmCount" class="tab-count" hidden>0</span>
+        <button class="msg-tab" type="button" data-tab="dm" data-page-node-id="xLGORogU5AyKB317BfR0Ga">
+          私信<span id="dmCount" class="tab-count" hidden data-page-node-id="OeoV6UalFRxkHEiuHICbCq">0</span>
         </button>
       </div>
 
-      <div id="notifyList" class="dm-list"></div>
+      <div id="notifyList" class="dm-list" data-page-node-id="qxbIAXsAi9RPrEwOJCgEXH"></div>
 
-      <div id="dmList" class="dm-list" hidden></div>
+      <div id="dmList" class="dm-list" hidden data-page-node-id="sUyvHsSCGdDvTaXXThq9VF"></div>
 
-      <div id="dmThread" class="dm-thread" hidden>
-        <p class="dm-hint">演示版：消息只保存在这台设备的浏览器里，对方不会真的收到。上线接后端后才能真发。</p>
-        <div id="dmMessages" class="dm-messages"></div>
-        <form id="dmForm" class="dm-form">
-          <input id="dmInput" type="text" maxlength="200" placeholder="说点什么…" autocomplete="off" required>
-          <button class="primary-btn" type="submit">发送</button>
+      <div id="dmThread" class="dm-thread" hidden data-page-node-id="edN2XlOHCI6qR03PjyYfEE">
+        <p class="dm-hint" data-page-node-id="vLjiuXhkMVVbnugaQ8nAuf">消息已存到云端，对方不用刷新、约 4 秒内就能收到。用同一个昵称进入即可看到彼此的对话。</p>
+        <div id="dmMessages" class="dm-messages" data-page-node-id="sPQSDpU7Hc5zz0LTTMyqsP"></div>
+        <form id="dmForm" class="dm-form" data-page-node-id="ELQ7Q7nWNpdlgpFmocLFVd">
+          <input id="dmInput" type="text" maxlength="200" placeholder="说点什么…" autocomplete="off" required data-page-node-id="jkx1KjnGQXKQIFg0z4KvoT">
+          <button class="primary-btn" type="submit" data-page-node-id="XPWXuXa969DA0qmkDjR9OA">发送</button>
         </form>
       </div>
     </div>
   </div>
 
   <!-- 我的资料 -->
-  <div id="profileModal" class="modal" hidden>
-    <div class="modal-backdrop" data-close-profile></div>
-    <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="profileTitle">
-      <div class="modal-header">
-        <h2 id="profileTitle">我的资料</h2>
-        <button id="closeProfileBtn" class="icon-btn" type="button" aria-label="关闭">×</button>
+  <div id="profileModal" class="modal" hidden data-page-node-id="cpfiOPitzJKye8W1ej9EJo">
+    <div class="modal-backdrop" data-close-profile data-page-node-id="7eOFBoKiaAg6WyEz2L8ELU"></div>
+    <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="profileTitle" data-page-node-id="YoAKrMNZEL2TM5ZwAIpr06">
+      <div class="modal-header" data-page-node-id="grR9ihV7GFobOCZZD1QCHK">
+        <h2 id="profileTitle" data-page-node-id="8Rf3NxHEWqxcGgGV9DgJdF">我的资料</h2>
+        <button id="closeProfileBtn" class="icon-btn" type="button" aria-label="关闭" data-page-node-id="uSPTpXc9m955dScZGUUDgX">×</button>
       </div>
 
-      <form id="profileForm" class="form-grid">
-        <label for="pNick">昵称</label>
-        <input id="pNick" name="pNick" type="text" maxlength="16" placeholder="例如：山城小面" required>
+      <form id="profileForm" class="form-grid" data-page-node-id="F0pyDtaFsayML78bsbTzfw">
+        <label for="pNick" data-page-node-id="a0eouYh2ZSDM9o7O7W124X">昵称</label>
+        <input id="pNick" name="pNick" type="text" maxlength="16" placeholder="例如：山城小面" required data-page-node-id="Cbmy8hRWORMmo0KHAiGVYF">
 
-        <label for="pSchool">学校</label>
-        <select id="pSchool" name="pSchool">
-          <option value="">不填 / 不想说</option>
-          <option value="重庆大学">重庆大学</option>
-          <option value="西南大学">西南大学</option>
-          <option value="重庆邮电大学">重庆邮电大学</option>
-          <option value="四川美术学院">四川美术学院</option>
-          <option value="重庆师范大学">重庆师范大学</option>
-          <option value="重庆医科大学">重庆医科大学</option>
-          <option value="重庆交通大学">重庆交通大学</option>
-          <option value="重庆移通学院">重庆移通学院</option>
-          <option value="其他">其他</option>
+        <label for="pSchool" data-page-node-id="WKG75LAhnSR2Wr1OaskHrh">学校</label>
+        <select id="pSchool" name="pSchool" data-page-node-id="MLAOqONKzlwMXSjG8VWyfE">
+          <option value="" data-page-node-id="TRsGEzp3uItp19o4ulyi2d">不填 / 不想说</option>
+          <option value="重庆大学" data-page-node-id="KgCKHoeByLjIRGw9l4dwsD">重庆大学</option>
+          <option value="西南大学" data-page-node-id="ckxdwnGI0Az9fXJcHvTSxY">西南大学</option>
+          <option value="重庆邮电大学" data-page-node-id="jjFLwBhDaKqAnsbFpTtE5D">重庆邮电大学</option>
+          <option value="四川美术学院" data-page-node-id="5gHk5LzzsrzDouEMcrvogS">四川美术学院</option>
+          <option value="重庆师范大学" data-page-node-id="qtuE0xQT7R39lbDCjwsMZD">重庆师范大学</option>
+          <option value="重庆医科大学" data-page-node-id="3dedYpp81SElU1KD8Pgwy8">重庆医科大学</option>
+          <option value="重庆交通大学" data-page-node-id="YKl8TvcDPKID3l4HaePWLC">重庆交通大学</option>
+          <option value="重庆移通学院" data-page-node-id="Bop6e6z4z4rMRKBeLlzUAt">重庆移通学院</option>
+          <option value="其他" data-page-node-id="0RX4xAgtSeohgnuPu5vyut">其他</option>
         </select>
 
-        <label for="pIntro">一句话介绍</label>
-        <input id="pIntro" name="pIntro" type="text" maxlength="40" placeholder="例如：爱吃辣，周末都在拍照">
+        <label for="pIntro" data-page-node-id="8rNqXmZCSdNtGmFC5lwf4b">一句话介绍</label>
+        <input id="pIntro" name="pIntro" type="text" maxlength="40" placeholder="例如：爱吃辣，周末都在拍照" data-page-node-id="Se81JT3GO2NvTlBQZTBs3F">
 
-        <label>选个头像</label>
-        <div id="avatarPicker" class="avatar-picker" role="group" aria-label="选头像"></div>
+        <label data-page-node-id="EzBUuTlodLWnN26QhWJEQN">选个头像</label>
+        <div id="avatarPicker" class="avatar-picker" role="group" aria-label="选头像" data-page-node-id="c1bkPhTX7SJHLBPWIwBSdU"></div>
 
-        <label for="pContact">联系方式（可选）</label>
-        <input id="pContact" name="pContact" type="text" maxlength="30" placeholder="微信号，只在你愿意的时候发给对方">
+        <label for="pContact" data-page-node-id="HXOdopWywYAr5RMx4BKcj6">联系方式（可选）</label>
+        <input id="pContact" name="pContact" type="text" maxlength="30" placeholder="微信号，只在你愿意的时候发给对方" data-page-node-id="dpqP2cd49KcGSApFGZE1kd">
 
-        <p class="form-note">资料只存在这台设备的浏览器里，不会上传到任何服务器。别填真名和手机号。</p>
+        <p class="form-note" data-page-node-id="GjwGcrXALrSeubCUK26yxN">资料只存在这台设备的浏览器里，不会上传到任何服务器。别填真名和手机号。</p>
 
-        <div class="form-actions">
-          <button id="cancelProfileBtn" class="secondary-btn" type="button">取消</button>
-          <button class="primary-btn" type="submit">保存</button>
+        <div class="form-actions" data-page-node-id="jWcX2hcxBNIIGZINO3XDiB">
+          <button id="cancelProfileBtn" class="secondary-btn" type="button" data-page-node-id="ioDuHkglenL6eK073tXGV1">取消</button>
+          <button class="primary-btn" type="submit" data-page-node-id="2SoDmlVkgN70KqdAzzkars">保存</button>
         </div>
       </form>
     </div>
   </div>
 
   <!-- 手机底部导航：只在窄屏出现 -->
-  <nav class="mobile-nav" aria-label="底部导航">
-    <button type="button" data-nav="list"><span class="nav-icon">🏠</span><span>邀约</span></button>
-    <button type="button" data-nav="post"><span class="nav-icon">＋</span><span>发布</span></button>
-    <button type="button" data-nav="dm"><span class="nav-icon">💬</span><span>消息</span></button>
-    <button type="button" data-nav="me"><span class="nav-icon">🙂</span><span>我的</span></button>
+  <nav class="mobile-nav" aria-label="底部导航" data-page-node-id="h2LpD1Wz3sk9UIgcRSMkVn">
+    <button type="button" data-nav="list" data-page-node-id="mIgFXce9IxLeK0FpNoHveu"><span class="nav-icon" data-page-node-id="qOxN8oEw67yApYVjLkUPhA">🏠</span><span data-page-node-id="nlmySLHokupDtFeWrJLVMV">邀约</span></button>
+    <button type="button" data-nav="post" data-page-node-id="T8YJH2HpUqACoBHMvUUGWG"><span class="nav-icon" data-page-node-id="u5ceGnQt1w2ZqaqYpvS7eZ">＋</span><span data-page-node-id="0G6A1aKYz6wexTGcWI6yRj">发布</span></button>
+    <button type="button" data-nav="dm" data-page-node-id="2Jjm14D2VKprHG95uB4Y7Q"><span class="nav-icon" data-page-node-id="LqaURHDEv3GWCuWdGJx78i">💬</span><span data-page-node-id="dyl37SeOwvMwmMauuMDpr4">消息</span></button>
+    <button type="button" data-nav="me" data-page-node-id="AyxKcpzpumV516AILtKPhO"><span class="nav-icon" data-page-node-id="tuUrDFRTj1tF4sQYOvG65n">🙂</span><span data-page-node-id="WIFE0rLxNjk0VLNBoGQ4or">我的</span></button>
   </nav>
 
-  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <div id="toast" class="toast" role="status" aria-live="polite" data-page-node-id="cPT6kiTKCvsKwkzb7Pq7qd"></div>
 </body>
 </html>
