@@ -665,6 +665,46 @@ function renderSchoolFilters() {
 
 /* ---------- 卡片列表 ---------- */
 
+/* ---------- 智能层：列表模式切换（新增，不碰原有筛选/排序） ---------- */
+let recommendMode = "normal"; // "normal" = 原逻辑；"smart" = 推荐打分
+
+// renderInvitations 唯一的数据入口：
+// 普通模式 → 原样返回 visibleInvitations()（搜索/类型/学校/排序全部保留）
+// 推荐模式 → 在已筛选结果之上叠加 getRecommendList 打分排序
+function getVisibleItems() {
+  const base = visibleInvitations();
+  if (recommendMode !== "smart" || !window.Recommend) return base;
+
+  const profile = getProfile() || {};
+  const profileForMatch = {
+    ...profile,
+    // 从「全部邀约」推导历史标签，避免被当前筛选切掉
+    tags: window.Recommend.deriveUserTags(profile, readInvitations())
+  };
+  return window.Recommend.getRecommendList(profileForMatch, base);
+}
+
+// 切换按钮：只重绘列表，不动任何筛选状态
+const recommendToggle = document.getElementById("recommendToggle");
+const recommendHint = document.getElementById("recommendHint");
+if (recommendToggle) {
+  recommendToggle.addEventListener("click", (event) => {
+    const button = event.target.closest("button[data-mode]");
+    if (!button) return;
+    recommendMode = button.dataset.mode;
+    recommendToggle.querySelectorAll("button[data-mode]").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.mode === recommendMode);
+    });
+    if (recommendHint) {
+      recommendHint.textContent = recommendMode === "smart"
+        ? "按共同标签和同校优先排序，搜索与筛选仍然生效。"
+        : "默认按发布时间倒序，和原来一样。";
+    }
+    renderInvitations();
+  });
+}
+
+
 /* ---------- 列表的加载 / 失败状态 ---------- */
 
 // 首屏先显示骨架卡片，云端数据到了再换成真卡片。
@@ -742,7 +782,7 @@ function bootList() {
 function renderInvitations() {
   listState = "ready";
   dom.list.setAttribute("aria-busy", "false");
-  const items = visibleInvitations();
+    const items = getVisibleItems();
   dom.list.replaceChildren();
 
   if (items.length === 0) {
