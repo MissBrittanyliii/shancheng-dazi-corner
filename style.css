@@ -2436,3 +2436,73 @@ html[data-theme="night"] .notify-item.unread {
     animation: none;
   }
 }
+
+
+/* ==========================================================
+   智能层：✨为你推荐（只追加，不覆盖任何已有规则）
+   ========================================================== */
+.recommend-panel {
+  display: grid;
+  gap: 10px;
+  margin: -6px 0 22px;
+  padding: 14px 18px;
+  background: var(--surface);
+  border: 2px solid rgba(255, 255, 255, 0.92);
+  border-radius: 24px;
+  box-shadow: var(--shadow);
+}
+
+.recommend-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.recommend-head h2 {
+  margin: 0;
+  font-size: 22px;
+}
+
+.recommend-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.recommend-toggle {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--surface-soft);
+  border: 1.5px solid var(--border);
+}
+
+.mode-btn {
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  padding: 7px 15px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.18s ease, color 0.18s ease;
+}
+
+.mode-btn:hover {
+  color: var(--text);
+}
+
+.mode-btn.active {
+  background: var(--accent);
+  color: #33485e;
+  box-shadow: 0 6px 14px rgba(94, 169, 204, 0.24);
+}
+
+@media (max-width: 640px) {
+  .recommend-panel { padding: 12px 14px; }
+  .mode-btn { min-height: 38px; }
+}
