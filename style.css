@@ -2608,3 +2608,119 @@ html[data-theme="night"] .notify-item.unread {
   .recommend-panel { padding: 12px 14px; }
   .mode-btn { min-height: 38px; }
 }
+
+/* ==========================================================
+   手机自适应增强：字号随屏幕宽度自动调整（流式排版）
+   ----------------------------------------------------------
+   上面的手机规则用的是固定 px，320 和 390 的屏看起来一样大。
+   这里用 clamp(最小值, 随屏宽变化的 vw, 最大值) 让字号跟着屏幕
+   平滑变化：小屏自动收一点不拥挤，大屏自动放一点更好读。
+   放在文件最末尾，覆盖前面写死的手机字号。
+   ========================================================== */
+@media (max-width: 640px) {
+  h1 {
+    font-size: clamp(23px, 7vw, 30px);
+  }
+
+  .subtitle {
+    font-size: clamp(12px, 3.5vw, 15px);
+    line-height: 1.45;
+  }
+
+  .section-header h2 {
+    font-size: clamp(19px, 5.6vw, 24px);
+  }
+
+  .section-header p {
+    font-size: clamp(13px, 3.8vw, 15px);
+  }
+
+  .location {
+    font-size: clamp(19px, 6vw, 25px);
+  }
+
+  .description {
+    font-size: clamp(15px, 4.3vw, 17px);
+  }
+
+  .recommend-head h2 {
+    font-size: clamp(19px, 5.6vw, 22px);
+  }
+
+  .chip,
+  .chips-school .chip {
+    font-size: clamp(13px, 3.7vw, 15px);
+  }
+
+  .detail-cell span,
+  .detail-desc {
+    font-size: clamp(15px, 4.3vw, 17px);
+  }
+
+  .bubble {
+    font-size: clamp(14.5px, 4.1vw, 16px);
+  }
+
+  .dm-convo-main b,
+  .notify-main p {
+    font-size: clamp(14px, 4vw, 16px);
+  }
+
+  /* 触摸目标再放大一点，手指更好点 */
+  .chip,
+  .sort-btn,
+  .msg-tab,
+  .mode-btn {
+    min-height: 40px;
+  }
+
+  /* 顶栏在窄屏收紧，给标题让出空间 */
+  .topbar-inner {
+    padding: 10px 14px 12px;
+    gap: 10px;
+  }
+
+  .header-actions {
+    gap: 8px;
+  }
+
+  /* 弹窗高度跟随动态视口（手机地址栏收起时底部不会被裁掉） */
+  .modal-panel {
+    max-height: 88vh;
+    max-height: 88dvh;
+  }
+
+  .dm-panel {
+    max-height: 82vh;
+    max-height: 82dvh;
+  }
+
+  /* 刘海屏横屏时，别让内容贴到左右边缘 */
+  .page,
+  .topbar-inner,
+  .mobile-nav {
+    padding-left: max(14px, env(safe-area-inset-left));
+    padding-right: max(14px, env(safe-area-inset-right));
+  }
+}
+
+/* 手机横屏：高度很矮，收紧弹窗和顶栏，避免按钮被挤没 */
+@media (max-width: 900px) and (orientation: landscape) and (max-height: 500px) {
+  .modal-header {
+    padding-top: max(10px, env(safe-area-inset-top));
+  }
+
+  .topbar-inner {
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+
+  .mobile-nav {
+    padding-top: 4px;
+    padding-bottom: calc(4px + env(safe-area-inset-bottom));
+  }
+
+  .mobile-nav .nav-icon {
+    font-size: 17px;
+  }
+}

@@ -22,7 +22,7 @@
 | `max` | number | 是 | `4` | 人数上限，前端只给 `2 / 3 / 4 / 6` 四个选项，默认 `2`。 |
 | `image` | string | 否 | `"data:image/jpeg;base64,..."` | 配图。当前实现：压缩后以 dataURL 文本存入 `image_data`（约 60–120KB，上限 20 万字符），不是 https URL；对象存储需要登录态且平台不提供公开 URL，暂未接入。没有图时是空字符串 `""`。 |
 | `joined` | string[] | 否（默认 `[]`） | `["黄桷坪"]` | 已加入者的昵称列表。长度不超过 `max`；加入/退出由 `invitationApi.updateJoined(id, joined)` 更新，数据库触发器只允许修改这一个字段，其他字段的 UPDATE 会被拒（`ONLY_JOINED_MUTABLE`）。 |
-| `comments` | object[] | 否（默认 `[]`） | `[{"nick":"黄桷坪","text":"几点到？"}]` | 公开留言。每项固定 `nick`（string）、`text`（string，最长 80）。 |
+| `comments` | object[] | 否（默认 `[]`） | `[{"nick":"黄桷坪","text":"几点到？"}]` | 公开留言。每项固定 `nick`（string）、`text`（string，最长 80）。说明：`invitations.comments` 现在只保留云端演示数据；**用户新写的留言走 `messages` 表**（`thread_id = "cmt::邀约id"`、`sender = nick`、`receiver = ""`、`text`、`invite_id`），由前端合并展示。签约时两边都要能读到。 |
 | `createdAt` | number | 是（排序用） | `1765043200000` | Unix 毫秒时间戳。当前由数据库触发器生成，前端不传；列表按它倒序。 |
 
 ### 枚举值

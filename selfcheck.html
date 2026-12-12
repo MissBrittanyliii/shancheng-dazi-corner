@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>手机自检 · 山城搭子角</title>
+  <style>
+    :root { color-scheme: light; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: linear-gradient(160deg, #ffe6ef 0%, #d9f0fb 100%);
+      color: #33485e;
+      padding: 20px 16px 60px;
+      line-height: 1.6;
+    }
+    h1 { font-size: 22px; margin: 0 0 4px; }
+    .sub { color: #6d8198; font-size: 13px; margin: 0 0 20px; }
+    .card {
+      background: #fffdfa;
+      border: 2px solid #fff;
+      border-radius: 18px;
+      padding: 14px 16px;
+      margin-bottom: 12px;
+      box-shadow: 0 8px 18px rgba(120,170,200,.16);
+    }
+    .item { display: flex; align-items: flex-start; gap: 10px; padding: 6px 0; }
+    .item .mark { flex: 0 0 24px; font-size: 18px; text-align: center; }
+    .item .body { flex: 1; min-width: 0; }
+    .item .name { font-weight: 700; font-size: 15px; }
+    .item .detail { font-size: 12.5px; color: #7d8ea3; overflow-wrap: anywhere; }
+    .ok .mark { color: #2e9e5b; }
+    .fail .mark { color: #e04040; }
+    .big { font-size: 13px; color: #6d8198; margin: 18px 0 8px; font-weight: 700; }
+    code { background: #eef7ff; padding: 1px 5px; border-radius: 6px; font-size: 12px; }
+    .verdict { font-size: 16px; font-weight: 700; padding: 14px 16px; border-radius: 16px; margin-bottom: 16px; }
+    .verdict.good { background: #dff3e6; color: #1f7a42; }
+    .verdict.bad { background: #ffe0e0; color: #a52020; }
+    button {
+      border: 0; border-radius: 999px; background: #8ecae6; color: #33485e;
+      padding: 10px 18px; font-size: 15px; font-weight: 700; margin-top: 6px;
+    }
+  </style>
+</head>
+<body>
+  <h1>手机自检</h1>
+  <p class="sub">山城·搭子角 · 打开这个页面约 5 秒，看看每一项的结果</p>
+  <div id="verdict" class="verdict">正在检测，请稍候…</div>
+  <div id="results"></div>
+  <div class="big">浏览器信息</div>
+  <div class="card" id="env"></div>
+  <div class="big">怎么办</div>
+  <div class="card">
+    <div class="detail" style="font-size:13.5px;color:#45566b">
+      如果这个页面显示「基本正常」，但主网站功能用不了：请把本页结果截图发给 WorkBuddy。<br><br>
+      如果这里有红色失败项：同样截图发来，红色项就是要修的地方。<br><br>
+      看完可以把这个页面关掉，不影响主网站。
+    </div>
+  </div>
+
+  <script src="cloud-sdk.global.js"></script>
+  <script>
+    (function () {
+      var results = document.getElementById('results');
+      var verdict = document.getElementById('verdict');
+      var env = document.getElementById('env');
+      var fails = 0;
+      function add(name, ok, detail) {
+        if (!ok) fails++;
+        var d = document.createElement('div');
+        d.className = 'item ' + (ok ? 'ok' : 'fail');
+        d.innerHTML = '<div class="mark">' + (ok ? '✅' : '❌') + '</div>' +
+          '<div class="body"><div class="name">' + name + '</div>' +
+          '<div class="detail">' + (detail || '') + '</div></div>';
+        results.appendChild(d);
+      }
+      function esc(s) { return String(s).replace(/[&<>]/g, function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;'}[c];}); }
+
+      window.onerror = function (msg, src, line, col) {
+        add('JS 运行错误', false, esc(msg) + ' (第' + line + '行)');
+      };
+      window.addEventListener('unhandledrejection', function (e) {
+        add('异步错误', false, esc(e.reason && e.reason.message || e.reason));
+      });
+
+      // 1. 基础 JS 能力
+      add('浏览器 JavaScript', true, '能运行这段检测脚本');
+      // 2. 新语法支持（老内核不支持会导致主站脚本整体失效）
+      var optChain = true;
+      try { eval('var a={}; var b=a?.x;'); } catch (e) { optChain = false; }
+      add('新语法 ?. 支持', optChain, optChain ? '支持' : '不支持 —— 主网站脚本会整体失效，这就是功能用不了的原因');
+      var nullCoal = true;
+      try { eval('var a=null; var b=a??0;'); } catch (e) { nullCoal = false; }
+      add('新语法 ?? 支持', nullCoal, nullCoal ? '支持' : '不支持');
+      // 3. 云 SDK
+      var hasSdk = typeof window.WorkBuddyCloud !== 'undefined';
+      add('云数据库脚本加载', hasSdk, hasSdk ? '已加载' : '没加载 —— 网络问题或缓存了旧文件');
+      // 4. atob（公开密钥解码要用）
+      var hasAtob = typeof atob === 'function';
+      add('atob 解码能力', hasAtob, hasAtob ? '支持' : '不支持');
+      // 5. 网络/存储
+      var hasLS = true;
+      try { localStorage.setItem('__t','1'); localStorage.removeItem('__t'); } catch (e) { hasLS = false; }
+      add('本地存储', hasLS, hasLS ? '可用' : '被禁用（昵称、私信草稿可能存不住）');
+      // 6. 真实读云端数据
+      if (hasSdk) {
+        try {
+          var cfg = {
+            endpoint: window.location.origin,
+            oauthRelayBaseUrl: 'https://www.workbuddy.cn/v2/as/genie-baas/oauth',
+            publishableKey: atob('d2Jwa19yUU5SYnFWbTlPWndtNmFYSWhoMkdHX09LTTc1NWJGTkJwMzQyQm5oQWl2Z1pWTXhEc0hxTDdT')
+          };
+          var cloud = window.WorkBuddyCloud.createWorkBuddyCloud(cfg);
+          cloud.database.from('invitations').select('id').limit(1).then(function (r) {
+            add('云端数据读取', !r.error, r.error ? ('失败: ' + (r.error.message || r.error.code)) : '成功，能读到邀约');
+            finish();
+          }).catch(function (e) {
+            add('云端数据读取', false, '异常: ' + (e && e.message || e));
+            finish();
+          });
+        } catch (e) {
+          add('云端数据读取', false, '初始化异常: ' + (e && e.message || e));
+          finish();
+        }
+      } else {
+        finish();
+      }
+
+      var done = false;
+      function finish() {
+        if (done) return; done = true;
+        if (fails === 0) {
+          verdict.className = 'verdict good';
+          verdict.textContent = '✅ 基本正常：浏览器环境没问题。如果主网站功能仍失效，请截图本页发给 WorkBuddy。';
+        } else {
+          verdict.className = 'verdict bad';
+          verdict.textContent = '❌ 发现 ' + fails + ' 项失败，红色项就是问题所在，请截图发给 WorkBuddy。';
+        }
+      }
+
+      env.innerHTML =
+        '<div class="detail">标识：' + esc(navigator.userAgent) + '</div>' +
+        '<div class="detail">屏幕宽：' + window.innerWidth + 'px</div>' +
+        '<div class="detail">网址：' + esc(window.location.href) + '</div>';
+
+      setTimeout(finish, 8000);
+    })();
+  </script>
+</body>
+</html>

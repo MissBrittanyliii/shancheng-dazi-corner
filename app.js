@@ -1,5 +1,16 @@
+// 诊断标记：app.js 一旦开始执行就置位，用来判断脚本是否成功加载。
+window.__appStarted = true;
 // 浏览器本地键：昵称、资料、私信、通知、主题等非邀约数据。
 // 邀约发布与列表读取走 invitationApi，不再使用 localStorage。
+// 老手机浏览器的内核不支持 replaceChildren，这里用最基础的写法清空容器。
+function clearNode(node) {
+  if (!node) return;
+  if (typeof node.replaceChildren === "function") {
+    node.replaceChildren();
+  } else {
+    while (node.firstChild) node.removeChild(node.firstChild);
+  }
+}
 const STORAGE_KEY = "zhaodazi-chongqing-invitations-v1";
 // 两个额外的备份抽屉。代码更新时主抽屉万一被清掉，还能从备份找回来。
 const BACKUP_KEY = "zhaodazi-chongqing-invitations-backup-v1";
@@ -131,10 +142,12 @@ const messageApi = {
   },
 
   async send(payload) {
-    // 群消息的 receiver 允许为空（靠 thread_id 归群），普通私信必须有接收者
+    // 群消息 / 公开留言的 receiver 允许为空（靠 thread_id 归类），普通私信必须有接收者
+    const thread = String((payload && payload.thread_id) || "");
+    const noReceiverOk = thread.indexOf("grp::") === 0 || thread.indexOf("cmt::") === 0;
     if (!payload || !payload.sender || !payload.text ||
-        (!payload.receiver && String(payload.thread_id || "").indexOf("grp::") !== 0)) {
-      return { data: null, error: { code: "INVALID_INPUT", message: "私信内容不完整" } };
+        (!payload.receiver && !noReceiverOk)) {
+      return { data: null, error: { code: "INVALID_INPUT", message: "内容不完整" } };
     }
     if (!cloud) return { data: null, error: { code: "CLOUD_UNAVAILABLE", message: "云服务脚本未加载，请检查网络" } };
     try {
@@ -675,7 +688,7 @@ function renderFilters() {
     counts[item.type] = (counts[item.type] || 0) + 1;
   });
 
-  dom.typeFilters.replaceChildren();
+  clearNode(dom.typeFilters);
   TYPES.forEach((type) => {
     const button = createElement("button", "chip", type);
     button.type = "button";
@@ -749,7 +762,7 @@ function renderSchoolFilters() {
 
   const schools = [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([name]) => name);
 
-  dom.schoolFilters.replaceChildren();
+  clearNode(dom.schoolFilters);
   if (schools.length === 0) {
     dom.schoolFilters.hidden = true;
     return;
@@ -817,7 +830,7 @@ if (recommendToggle) {
 let listState = "loading";
 
 function renderSkeleton() {
-  dom.list.replaceChildren();
+  clearNode(dom.list);
   dom.list.setAttribute("aria-busy", "true");
   const wrap = createElement("div", "skeleton-list");
   for (let i = 0; i < 3; i += 1) {
@@ -834,7 +847,7 @@ function renderSkeleton() {
 }
 
 function renderErrorState(error) {
-  dom.list.replaceChildren();
+  clearNode(dom.list);
   dom.list.setAttribute("aria-busy", "false");
   const box = createElement("div", "empty-state error-state");
   const detail = error && error.error ? error.error : null;
@@ -889,7 +902,7 @@ function renderInvitations() {
   listState = "ready";
   dom.list.setAttribute("aria-busy", "false");
     const items = getVisibleItems();
-  dom.list.replaceChildren();
+  clearNode(dom.list);
 
   if (items.length === 0) {
     const empty = createElement("div", "empty-state");
@@ -1066,7 +1079,7 @@ dom.form.addEventListener("submit", async (event) => {
     closeModal();
     showToast("发布成功，邀约已保存到云端，换设备也能看到。");
 
-    dom.list.firstElementChild?.scrollIntoView({ behavior: "smooth", block: "center" });
+    if (dom.list.firstElementChild) dom.list.firstElementChild.scrollIntoView({ behavior: "smooth", block: "center" });
   } catch (error) {
     const detail = error && error.error ? error : { error: toDataError(error) };
     console.error("发布失败：", detail.error.code, detail.error.message);
@@ -1204,7 +1217,7 @@ function openDetail(id) {
     dom.detailPhoto.hidden = true;
   }
 
-  dom.detailInfo.replaceChildren();
+  clearNode(dom.detailInfo);
   const cells = [
     ["时间", formatTime(item.time)],
     ["发布人", item.nickname],
@@ -1241,7 +1254,7 @@ document.querySelector("[data-close-detail]").addEventListener("click", closeDet
 
 // 加入 / 退出，三种状态都在这里决定
 function renderJoinBox(item) {
-  dom.joinBox.replaceChildren();
+  clearNode(dom.joinBox);
   const myNick = getSavedNickname();
   const joined = item.joined;
   const isIn = myNick && joined.includes(myNick);
@@ -1301,7 +1314,7 @@ function renderJoinBox(item) {
 // 多人群聊入口：只有这条邀约的发布人能看到。
 function renderGroupBox(item) {
   if (!dom.groupBox) return;
-  dom.groupBox.replaceChildren();
+  clearNode(dom.groupBox);
   const myNick = getSavedNickname();
   if (!myNick || myNick !== item.nickname) return; // 非发布人：不显示任何入口
 
@@ -1405,22 +1418,53 @@ function quitInvitation(id, nickname) {
   changeJoin(id, nickname, "quit");
 }
 
-/* ---------- 留言（先代替私信） ---------- */
+/* ---------- 公开留言（云端共享，所有人可见） ---------- */
+
+// 公开留言的 thread_id 用 cmt:: 前缀，和普通私信、群聊彻底分开
+function makeCommentThreadId(inviteId) {
+  return `cmt::${inviteId}`;
+}
+
+// 从云端消息里挑出某条邀约的公开留言，按时间正序
+function commentsFromCloud(inviteId) {
+  if (!Array.isArray(cloudMessages)) return [];
+  const thread = makeCommentThreadId(inviteId);
+  return cloudMessages
+    .filter((row) => row.thread_id === thread)
+    .map((row) => ({
+      nick: row.sender || "匿名",
+      text: row.text,
+      at: Number(row.created_at) || 0,
+      id: row.id
+    }))
+    .sort((a, b) => a.at - b.at);
+}
 
 function renderComments(item) {
-  dom.commentList.replaceChildren();
-  if (!item.comments.length) {
+  clearNode(dom.commentList);
+  // 云端留言 + 邀约自带的留言（含老的本机数据），按昵称+内容去重
+  const cloud = commentsFromCloud(item.id);
+  const merged = [];
+  const seen = new Set();
+  cloud.concat(Array.isArray(item.comments) ? item.comments : []).forEach((comment) => {
+    if (!comment) return;
+    const key = `${comment.nick}|${comment.text}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    merged.push(comment);
+  });
+  if (!merged.length) {
     dom.commentList.append(createElement("p", "comment-empty", "还没有留言，可以先打个招呼。"));
     return;
   }
-  item.comments.forEach((comment) => {
+  merged.forEach((comment) => {
     const row = createElement("div", "comment-item");
     row.append(createElement("b", "", comment.nick), document.createTextNode(comment.text));
     dom.commentList.append(row);
   });
 }
 
-dom.commentForm.addEventListener("submit", (event) => {
+dom.commentForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   if (!currentId) return;
 
@@ -1433,23 +1477,33 @@ dom.commentForm.addEventListener("submit", (event) => {
 
   saveNickname(nick);
 
-  // 留言写进本机独立抽屉：云端 invitations 只允许改 joined，写 comments 会被拒。
-  // 不再走 updateInvitation（那条路会被 4 秒轮询覆盖掉）。
-  const all = readLocalComments();
-  if (!Array.isArray(all[currentId])) all[currentId] = [];
-  all[currentId].push({ nick, text });
-  try {
-    localStorage.setItem(LOCAL_COMMENTS_KEY, JSON.stringify(all));
-  } catch (error) {
-    showToast("这个浏览器不让保存留言，刷新后会丢。");
+  const inviteId = currentId;
+  const item = readInvitations().find((entry) => entry.id === inviteId);
+  const submitBtn = dom.commentForm.querySelector('button[type="submit"]');
+  if (submitBtn) submitBtn.disabled = true;
+
+  // 留言写进云端 messages 表（thread_id = cmt::邀约id），所有人都能读到
+  const { data, error } = await messageApi.send({
+    thread_id: makeCommentThreadId(inviteId),
+    sender: nick,
+    receiver: "",
+    text,
+    invite_id: inviteId,
+    invite_title: item ? (item.location || item.type || "邀约") : "邀约"
+  });
+
+  if (submitBtn) submitBtn.disabled = false;
+  if (error) {
+    showToast(`留言失败（${error.code}）：${error.message}`);
     return;
   }
 
   dom.commentText.value = "";
-  // 立刻把新留言显示出来，不打断当前详情。
-  const item = readInvitations().find((entry) => entry.id === currentId);
+  // 用服务端返回的行更新缓存，立刻显示；随后轮询会拉全量历史
+  if (!Array.isArray(cloudMessages)) cloudMessages = [];
+  cloudMessages.push(data);
   if (item) renderComments(item);
-  showToast("留言成功，别人看不到（本机演示）。");
+  showToast("留言成功，所有人都能看到。");
 });
 
 /* ---------- 白天 / 夜晚主题 ---------- */
@@ -1462,7 +1516,8 @@ function getThemeByTime() {
     hour: "2-digit",
     hourCycle: "h23"
   }).formatToParts(new Date());
-  const hour = Number(parts.find((part) => part.type === "hour")?.value || "0");
+  const hourPart = parts.find((part) => part.type === "hour");
+  const hour = Number((hourPart && hourPart.value) || "0");
   return hour >= 6 && hour < 18 ? "day" : "night";
 }
 
@@ -1609,7 +1664,7 @@ function paintAvatar(element, index) {
 }
 
 function buildAvatarPicker() {
-  dom.avatarPicker.replaceChildren();
+  clearNode(dom.avatarPicker);
   AVATARS.forEach((meta, index) => {
     const button = createElement("button", "avatar-opt", meta.emoji);
     button.type = "button";
@@ -1732,7 +1787,7 @@ function openGroupModal(item, group) {
 
   const preselected = group ? group.members : item.joined;
   const candidates = item.joined.filter((nick) => nick && nick !== item.nickname);
-  dom.groupMemberList.replaceChildren();
+  clearNode(dom.groupMemberList);
 
   if (!candidates.length) {
     dom.groupMemberList.append(
@@ -1849,6 +1904,8 @@ function dmsFromCloud() {
 
   const map = new Map();
   cloudMessages.forEach((row) => {
+    // 公开留言用 cmt:: 前缀，只在详情页展示，绝不能串进私信列表
+    if (String(row.thread_id || "").indexOf("cmt::") === 0) return;
     const id = row.thread_id || makeThreadId(row.sender, row.receiver, row.invite_id);
     const isGroupThread = id.indexOf("grp::") === 0;
 
@@ -1970,7 +2027,8 @@ function saveDms(list) {
 
 // 拉取云端消息和群聊；成功则刷新缓存并重绘当前可见的私信界面
 async function refreshMessages() {
-  if (!getProfile().nick) return;
+  // 公开留言属于所有人可见，所以拉取消息不再依赖昵称。
+  // 私信/群聊仍需昵称才能过滤，相关处理放在后面有昵称的分支里。
   const [{ data, error }, groupsResult] = await Promise.all([
     messageApi.list(),
     groupApi.list()
@@ -1979,6 +2037,18 @@ async function refreshMessages() {
   cloudMessages = data;
   if (!groupsResult.error && Array.isArray(groupsResult.data)) {
     cloudGroups = groupsResult.data.map(mapGroupRow);
+  }
+
+  // 详情弹窗开着时，重绘公开留言，让别人刚发的留言 4 秒内出现
+  if (dom.detailModal && !dom.detailModal.hidden && currentId) {
+    const liveItem = readInvitations().find((entry) => entry.id === currentId);
+    if (liveItem) renderComments(liveItem);
+  }
+
+  // 以下都是私信/群聊相关：没有昵称就到这里为止，但仍要更新角标
+  if (!getProfile().nick) {
+    updateBadges();
+    return;
   }
   saveDms(readDms()); // 同步一份到本地做缓存
 
@@ -2052,7 +2122,7 @@ function switchMsgTab(tab) {
 
 function renderDmList() {
   const list = readDms();
-  dom.dmList.replaceChildren();
+  clearNode(dom.dmList);
 
   if (list.length === 0) {
     const empty = createElement("div", "dm-empty");
@@ -2104,7 +2174,7 @@ function showDmThread(id) {
 }
 
 function renderDmMessages(conversation) {
-  dom.dmMessages.replaceChildren();
+  clearNode(dom.dmMessages);
 
   if (!conversation.messages.length) {
     dom.dmMessages.append(
@@ -2290,8 +2360,14 @@ function computeNotifications() {
       });
     });
 
-    item.comments.forEach((comment, index) => {
+    // 合并云端公开留言（cmt::）和邀约自带的演示留言，别人留言也能进通知
+    const allComments = (item.comments || []).concat(commentsFromCloud(item.id));
+    const seenComment = new Set();
+    allComments.forEach((comment, index) => {
       if (!comment || comment.nick === me) return;
+      const key = `${comment.nick}|${comment.text}`;
+      if (seenComment.has(key)) return;
+      seenComment.add(key);
       list.push({
         id: `comment:${item.id}:${index}:${comment.nick}`,
         icon: "💬",
@@ -2325,7 +2401,7 @@ function unreadNotifications() {
 function renderNotifyList() {
   // 私信那一类放在「私信」tab 里，这里只放加入 / 留言这类通知，避免同一条出现两次
   const list = computeNotifications().filter((item) => item.id.indexOf("dm:") !== 0);
-  dom.notifyList.replaceChildren();
+  clearNode(dom.notifyList);
 
   if (!list.length) {
     const empty = createElement("div", "dm-empty");
@@ -2534,8 +2610,46 @@ document.addEventListener("keydown", (event) => {
 
 applyProfileToUI();
 updateBadges();
-// 有昵称才拉私信（不知道我是谁就过滤不出跟我有关的消息）
-if (getProfile().nick) {
-  refreshMessages();
-}
+// 无条件拉一次消息：公开留言所有人可见，不设昵称也要能看到
+refreshMessages();
 startMessagePolling();
+
+/* ---------- 触摸兜底：兼容 QQ 内置浏览器不派发 click 的问题 ----------
+   原理：手指点按钮时先记下来，若 400ms 内没有收到正常的 click，就补一次点击。
+   在微信/系统浏览器里，正常 click 会先到达，这里不会重复触发，完全无影响。 */
+(function () {
+  var pending = [];
+  document.addEventListener('touchend', function (e) {
+    var t = e.target;
+    var target = null;
+    while (t && t.nodeType === 1) {
+      var tag = t.tagName;
+      var cls = typeof t.className === 'string' ? t.className : '';
+      if (tag === 'BUTTON' || tag === 'A' || t.hasAttribute('data-nav') ||
+          cls.indexOf('card') >= 0 || cls.indexOf('chip') >= 0) {
+        target = t;
+        break;
+      }
+      t = t.parentNode;
+    }
+    if (!target) return;
+    var rec = { el: target, gotClick: false };
+    pending.push(rec);
+    rec.timer = window.setTimeout(function () {
+      if (!rec.gotClick) {
+        try { target.click(); } catch (err) {}
+      }
+      var idx = pending.indexOf(rec);
+      if (idx >= 0) pending.splice(idx, 1);
+    }, 400);
+  }, false);
+
+  document.addEventListener('click', function (e) {
+    for (var i = 0; i < pending.length; i++) {
+      var rec = pending[i];
+      if (rec.el === e.target || (rec.el.contains && rec.el.contains(e.target))) {
+        rec.gotClick = true;
+      }
+    }
+  }, true);
+})();

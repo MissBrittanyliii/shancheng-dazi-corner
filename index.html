@@ -3,11 +3,84 @@
 <head data-page-node-id="AcmdCb4OqsAXiaqGLxVlWj">
   <meta charset="UTF-8" data-page-node-id="Kgp0rl51naUj3qJOPMvBQF">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" data-page-node-id="h8QDP3yXbzSZv2rtWBpOGC">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
   <title>山城·搭子角</title>
-  <link rel="stylesheet" href="style.css" data-page-node-id="hnKXT0AZxfegaeGue9qzsQ">
-  <script src="cloud-sdk.global.js"></script>
-   <script src="recommend.js" defer></script>
-  <script src="app.js" defer></script>
+  <script>
+  /* 全局错误捕获：脚本一旦报错，就把错误显示在页面顶部，方便定位手机端问题。
+     只用 ES5 语法，保证老浏览器也能执行。 */
+  (function () {
+    function showError(text) {
+      var box = document.getElementById('__errbox');
+      if (!box) {
+        box = document.createElement('div');
+        box.id = '__errbox';
+        box.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:99999;background:#c0392b;color:#fff;font:13px/1.5 sans-serif;padding:10px 14px;word-break:break-all;';
+        (document.body || document.documentElement).appendChild(box);
+      }
+      box.appendChild(document.createTextNode(text + ' | '));
+    }
+    window.onerror = function (msg, src, line) {
+      var file = src ? src.split('/').pop().split('?')[0] : '内联';
+      showError('脚本错误[' + file + ']: ' + msg + ' 第' + line + '行');
+      return false;
+    };
+    window.addEventListener('error', function (e) {
+      if (e && e.target && e.target.src) showError('脚本加载失败: ' + e.target.src.split('/').pop());
+    }, true);
+
+    /* 调试模式：地址栏带 ?debug=1 时，在副标题后显示版本号，用来确认加载的是新版还是缓存旧版 */
+    try {
+      if ((window.location.search || '').indexOf('debug=1') >= 0) {
+        var showVer = function () {
+          var vt = document.getElementById('verTag');
+          if (vt) vt.style.display = 'inline';
+        };
+        if (document.readyState === 'loading') {
+          document.addEventListener('DOMContentLoaded', showVer);
+        } else {
+          showVer();
+        }
+      }
+    } catch (e) {}
+
+    /* 老手机浏览器兼容补丁：这些新接口在旧版微信/QQ内核里没有，
+       但页面代码会用到。用最基础的 ES5 语法补上，保证功能不中断。 */
+    if (typeof Element !== 'undefined') {
+      if (!Element.prototype.replaceChildren) {
+        Element.prototype.replaceChildren = function () {
+          while (this.firstChild) this.removeChild(this.firstChild);
+          for (var i = 0; i < arguments.length; i++) {
+            var node = arguments[i];
+            this.appendChild(typeof node === 'string' ? document.createTextNode(node) : node);
+          }
+        };
+      }
+      if (!Element.prototype.append) {
+        Element.prototype.append = function () {
+          for (var i = 0; i < arguments.length; i++) {
+            var node = arguments[i];
+            this.appendChild(typeof node === 'string' ? document.createTextNode(node) : node);
+          }
+        };
+      }
+      if (!Element.prototype.prepend) {
+        Element.prototype.prepend = function () {
+          for (var i = arguments.length - 1; i >= 0; i--) {
+            var n = arguments[i];
+            this.insertBefore(typeof n === 'string' ? document.createTextNode(n) : n, this.firstChild);
+          }
+        };
+      }
+    }
+  })();
+  </script>
+  <script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js"></script>
+  <link rel="stylesheet" href="style.css?v=20261218" data-page-node-id="hnKXT0AZxfegaeGue9qzsQ">
+  <script src="cloud-sdk.global.js?v=20261218"></script>
+  <script src="recommend.js?v=20261218" defer></script>
+  <script src="app.js?v=20261218" defer></script>
 </head>
 <body data-page-node-id="xDPoxGqUVmTwLGf9k7CwAc">
   <!-- 背景小图案：白天是太阳和小红花，晚上是月亮、星星和云朵 -->
@@ -37,7 +110,7 @@
     <div class="topbar-inner" data-page-node-id="j9Tnu20bhcnAcEtEF1hyDA">
       <div data-page-node-id="U74XN7zKPTHKilWB1a9xEE">
         <h1 data-page-node-id="HFFZF7QHSmBOSjECXhVNN2">山城·搭子角</h1>
-        <p class="subtitle" data-page-node-id="WDyzFw9Eb72Uzabc6KzMY5">重庆大学生结伴 · 约饭 · 约展 · 约出行</p>
+        <p class="subtitle" data-page-node-id="WDyzFw9Eb72Uzabc6KzMY5">重庆大学生结伴 · 约饭 · 约展 · 约出行 <span id="verTag" style="display:none;color:#e67e8a;font-weight:700">v20261218</span></p>
       </div>
       <div class="header-actions" data-page-node-id="PjNIHdBmFcJ0CKkM1Hm2Iu">
         <button id="themeToggle" class="theme-toggle" type="button" aria-label="切换白天或夜晚" data-page-node-id="Zonr82oeR87MH7H8tjPGfH">夜晚</button>
@@ -193,7 +266,7 @@
         </div>
 
         <div class="comments-block" data-page-node-id="hIIweogzPL42Ixqiw5k2GE">
-          <h3 data-page-node-id="yRBMdHYC3pkGgziarMwU4y">公开留言 <span class="muted-note" data-page-node-id="c51ePuIEdHh7DRpitP1tVF">本机演示，别人看不到</span></h3>
+          <h3 data-page-node-id="yRBMdHYC3pkGgziarMwU4y">公开留言 <span class="muted-note" data-page-node-id="c51ePuIEdHh7DRpitP1tVF">所有人可见，换设备也能看到</span></h3>
           <div id="commentList" class="comment-list" data-page-node-id="VHyBhsneeMXAaSrkWgsRvf"></div>
           <form id="commentForm" class="comment-form" data-page-node-id="MEMtHhexYQnth2tjkEnRXg">
             <input id="commentNick" type="text" maxlength="16" placeholder="昵称" required data-page-node-id="IS8YXj55vmOSHx59zsBBs4">
@@ -315,5 +388,62 @@
   </nav>
 
   <div id="toast" class="toast" role="status" aria-live="polite" data-page-node-id="cPT6kiTKCvsKwkzb7Pq7qd"></div>
+
+  <!-- 诊断面板：地址栏带 ?debug=1 时显示，用来确认脚本加载状态（只用 ES5 语法） -->
+  <script>
+  (function () {
+    if ((window.location.search || '').indexOf('debug=1') < 0) return;
+    function line(txt) {
+      var d = document.createElement('div');
+      d.style.cssText = 'padding:3px 0;font:12px/1.4 monospace;word-break:break-all;';
+      d.appendChild(document.createTextNode(txt));
+      return d;
+    }
+    function render() {
+      var panel = document.createElement('div');
+      panel.style.cssText = 'position:fixed;left:0;bottom:0;z-index:99999;width:100%;box-sizing:border-box;max-height:45vh;overflow:auto;background:#1d2b36;color:#d8f3ff;padding:10px 12px;';
+      panel.appendChild(line('== 山城搭子角 诊断面板 =='));
+      var sdk = '未加载';
+      try { sdk = typeof window.WorkBuddyCloud; } catch (e) {}
+      panel.appendChild(line('SDK: ' + sdk));
+      var started = '否';
+      try { started = window.__appStarted ? '是' : '否'; } catch (e) {}
+      panel.appendChild(line('app.js执行: ' + started));
+      var cards = '-';
+      try { cards = document.querySelectorAll('.recommend-card,.invite-card,.card').length; } catch (e) {}
+      panel.appendChild(line('卡片数: ' + cards));
+      var err = document.getElementById('__errbox');
+      panel.appendChild(line('错误: ' + (err ? (err.innerText || '无') : '无')));
+      var ua = navigator.userAgent || '';
+      panel.appendChild(line('QQ内核: ' + (ua.indexOf('MQQBrowser') >= 0 ? '是' : '否')));
+      // 决定性探针1：发布按钮中心点上，最顶层是谁（若不是按钮本身，说明被盖住）
+      try {
+        var btn = document.getElementById('openFormBtn');
+        var r = btn.getBoundingClientRect();
+        var top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        panel.appendChild(line('按钮上盖着: ' + (top ? (top.id || top.tagName + '.' + top.className) : 'null')));
+      } catch (e) { panel.appendChild(line('按钮探针失败: ' + e.message)); }
+      // 决定性探针2：modal 的 hidden 是否生效（若显示=block/grid，说明[hidden]没生效，弹窗盖住全屏）
+      try {
+        var md = document.getElementById('modal');
+        panel.appendChild(line('弹窗display: ' + window.getComputedStyle(md).display + ' / hidden=' + md.hidden));
+      } catch (e) { panel.appendChild(line('弹窗探针失败: ' + e.message)); }
+      // 决定性探针3：JS直接触发发布按钮，看弹窗能否打开（区分"事件没绑"还是"点击被挡"）
+      try {
+        var b2 = document.getElementById('openFormBtn');
+        b2.click();
+        var m2 = document.getElementById('modal');
+        panel.appendChild(line('JS点击后弹窗hidden: ' + m2.hidden));
+        if (!m2.hidden) { m2.hidden = true; }
+      } catch (e) { panel.appendChild(line('点击探针失败: ' + e.message)); }
+      (document.body || document.documentElement).appendChild(panel);
+    }
+    if (document.readyState === 'complete' || document.readyState === 'interactive') {
+      setTimeout(render, 3000);
+    } else {
+      window.addEventListener('load', function () { setTimeout(render, 3000); });
+    }
+  })();
+  </script>
 </body>
 </html>
